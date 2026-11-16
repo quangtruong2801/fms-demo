@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, type CSSProperties, type FC, type SubmitEvent } from 'react';
 import {
   X,
   Compass,
@@ -38,7 +38,7 @@ const FALLBACK_WAYPOINTS = [
   'patrol_D2',
 ];
 
-export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
+export const TaskDispatcherModal: FC<TaskDispatcherModalProps> = ({
   isOpen,
   onClose,
 }) => {
@@ -48,31 +48,58 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
   const [targetAssignment, setTargetAssignment] = useState<string>('');
   const [priority, setPriority] = useState<number>(0);
 
-  // Extract individual robots across all fleets
   const allRobots = useMemo(() => {
     return fleets.flatMap((f) =>
       f.robots.map((r) => ({
         ...r,
         fleetName: f.name,
-      }))
+      })),
     );
   }, [fleets]);
 
-  // Extract all valid waypoint names from nav graph across all levels
   const allWaypoints = useMemo<string[]>(() => {
     const extracted =
       buildingMap.levels?.flatMap((lvl) =>
-        lvl.nav_graphs?.flatMap((g) =>
-          [
-            ...g.vertices.map((v) => v.name).filter((n): n is string => Boolean(n)),
-            ...(g.waypoint_names || []),
-          ]
-        ) || []
+        lvl.nav_graphs?.flatMap((g) => [
+          ...g.vertices.map((v) => v.name).filter((n): n is string => Boolean(n)),
+          ...(g.waypoint_names || []),
+        ]) || [],
       ) || [];
     return extracted.length > 0 ? Array.from(new Set(extracted)) : FALLBACK_WAYPOINTS;
   }, [buildingMap]);
 
-  // Extract dispensers and ingestors
+  const waypointsByLevel = useMemo(() => {
+    const groups: Record<string, string[]> = {};
+    buildingMap.levels?.forEach((lvl) => {
+      const set = new Set<string>();
+      lvl.nav_graphs?.forEach((g) => {
+        g.vertices?.forEach((v) => {
+          if (v.name) set.add(v.name);
+        });
+        g.waypoint_names?.forEach((n) => {
+          if (n) set.add(n);
+        });
+      });
+      if (set.size > 0) {
+        groups[lvl.name] = Array.from(set);
+      }
+    });
+    if (Object.keys(groups).length === 0) {
+      groups['L1'] = FALLBACK_WAYPOINTS;
+    }
+    return groups;
+  }, [buildingMap]);
+
+  const findLevelOfWaypoint = useCallback(
+    (wpName: string): string | null => {
+      for (const [lvl, wps] of Object.entries(waypointsByLevel)) {
+        if (wps.includes(wpName)) return lvl;
+      }
+      return null;
+    },
+    [waypointsByLevel],
+  );
+
   const availableDispensers = useMemo(() => {
     const list = workcells.filter((w) => w.category === 'dispenser').map((w) => w.guid);
     return list.length > 0 ? list : ['coke_dispenser', 'kitchen_dispenser'];
@@ -83,11 +110,9 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
     return list.length > 0 ? list : ['coke_ingestor', 'suite_ingestor_L2'];
   }, [workcells]);
 
-  // Form states with default real Open-RMF values
   const [patrolWaypoints, setPatrolWaypoints] = useState<string[]>(['patrol_D1', 'patrol_D2']);
   const [rounds, setRounds] = useState<number>(1);
 
-  // Delivery
   const [pickupPlace, setPickupPlace] = useState<string>('pantry');
   const [pickupDispenser, setPickupDispenser] = useState<string>('coke_dispenser');
   const [dropoffPlace, setDropoffPlace] = useState<string>('hardware_2');
@@ -95,17 +120,22 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
   const [sku, setSku] = useState<string>('coke');
   const [quantity, setQuantity] = useState<number>(1);
 
-  // Clean
   const [cleanZone, setCleanZone] = useState<string>('clean_zone');
-
-  // Move
   const [destinationWaypoint, setDestinationWaypoint] = useState<string>('pantry');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Reset or initialize defaults when modal opens or waypoints change
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   useEffect(() => {
     if (isOpen && allWaypoints.length > 0) {
       setErrorMessage(null);
@@ -160,11 +190,38 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setErrorMessage(null);
     setSuccessMessage(null);
+
+    // Client-side pre-validations
+    if (category === 'delivery') {
+      if (!pickupPlace.trim()) {
+        setErrorMessage('Please specify a valid pickup waypoint.');
+        return;
+      }
+      if (!dropoffPlace.trim()) {
+        setErrorMessage('Please specify a valid dropoff waypoint.');
+        return;
+      }
+      if (pickupPlace.trim() === dropoffPlace.trim()) {
+        setErrorMessage('Pickup and dropoff locations cannot be identical.');
+        return;
+      }
+    } else if (category === 'patrol') {
+      if (patrolWaypoints.length < 2) {
+        setErrorMessage('Patrol mission requires at least 2 distinct waypoints.');
+        return;
+      }
+    } else if (category === 'move') {
+      if (!destinationWaypoint.trim()) {
+        setErrorMessage('Please specify a destination waypoint.');
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
 
     try {
       let targetFleet: string | undefined = undefined;
@@ -199,11 +256,13 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
       setSuccessMessage('Task dispatched successfully to Open-RMF fleet!');
       setTimeout(() => {
         onClose();
-      }, 1000);
+      }, 900);
     } catch (err: any) {
       console.error('Task dispatch failed:', err);
-      const msg = err?.response?.data?.detail 
-        ? (typeof err.response.data.detail === 'string' ? err.response.data.detail : JSON.stringify(err.response.data.detail))
+      const msg = err?.response?.data?.detail
+        ? typeof err.response.data.detail === 'string'
+          ? err.response.data.detail
+          : JSON.stringify(err.response.data.detail)
         : err?.message || 'Failed to dispatch task to server';
       setErrorMessage(msg);
     } finally {
@@ -211,36 +270,42 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
     }
   };
 
+  const labelStyle: CSSProperties = {
+    display: 'block',
+    fontSize: '10.5px',
+    fontWeight: 700,
+    fontFamily: 'var(--font-mono)',
+    color: 'var(--text-muted)',
+    marginBottom: '6px',
+    textTransform: 'uppercase',
+    letterSpacing: '0.06em',
+  };
+
   return (
-    <div className="modal-overlay">
-      <div className="modal-card" style={{ maxWidth: '640px' }}>
+    <div
+      className="modal-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-card" style={{ maxWidth: '660px' }}>
         {/* Header */}
-        <div
-          style={{
-            padding: '18px 24px',
-            borderBottom: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: 'rgba(255, 255, 255, 0.02)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Send size={20} color="var(--accent-cyan)" />
-            <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#FFFFFF' }}>
-              DISPATCH NEW ROBOT MISSION
-            </h3>
+        <div className="modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div className="section-icon">
+              <Send size={17} />
+            </div>
+            <div>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '15.5px', fontWeight: 700, color: '#FFFFFF' }}>
+                DISPATCH NEW ROBOT MISSION
+              </h3>
+              <p style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                Submit an Open-RMF task request to the active fleet bidding pool
+              </p>
+            </div>
           </div>
-          <button
-            onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-            }}
-          >
-            <X size={20} />
+          <button type="button" onClick={onClose} className="modal-close-btn" aria-label="Close">
+            <X size={17} />
           </button>
         </div>
 
@@ -249,15 +314,15 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(4, 1fr)',
-            padding: '12px 24px 0',
+            padding: '16px 24px 0',
             gap: '8px',
           }}
         >
           {[
-            { id: 'delivery', label: 'Delivery', icon: <Package size={16} /> },
-            { id: 'patrol', label: 'Patrol', icon: <Compass size={16} /> },
-            { id: 'clean', label: 'Clean', icon: <Sparkles size={16} /> },
-            { id: 'move', label: 'Go-To', icon: <Navigation size={16} /> },
+            { id: 'delivery', label: 'Delivery', icon: <Package size={15} /> },
+            { id: 'patrol', label: 'Patrol', icon: <Compass size={15} /> },
+            { id: 'clean', label: 'Clean', icon: <Sparkles size={15} /> },
+            { id: 'move', label: 'Go-To', icon: <Navigation size={15} /> },
           ].map((tab) => {
             const isSelected = category === tab.id;
             return (
@@ -272,14 +337,12 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '8px',
-                  padding: '10px',
-                  borderRadius: '8px',
-                  background: isSelected ? 'rgba(0, 240, 255, 0.15)' : 'rgba(255, 255, 255, 0.02)',
-                  border: isSelected
-                    ? '1px solid var(--accent-cyan)'
-                    : '1px solid var(--border-subtle)',
-                  color: isSelected ? 'var(--accent-cyan)' : 'var(--text-secondary)',
+                  gap: '7px',
+                  padding: '9px 8px',
+                  borderRadius: '6px',
+                  background: isSelected ? 'var(--bg-surface-elevated)' : 'rgba(255, 255, 255, 0.025)',
+                  border: isSelected ? '1px solid var(--border-medium)' : '1px solid var(--border-subtle)',
+                  color: isSelected ? '#FFFFFF' : 'var(--text-secondary)',
                   fontWeight: 600,
                   fontSize: '12px',
                   cursor: 'pointer',
@@ -293,23 +356,10 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
           })}
         </div>
 
-        {/* Feedback message banners */}
+        {/* Feedback Banners */}
         {errorMessage && (
-          <div
-            style={{
-              margin: '16px 24px 0',
-              padding: '12px 14px',
-              borderRadius: '8px',
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              color: '#F87171',
-              fontSize: '12px',
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '10px',
-            }}
-          >
-            <AlertCircle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div className="notice-banner notice-error" style={{ margin: '16px 24px 0', justifyContent: 'flex-start' }}>
+            <AlertCircle size={16} style={{ flexShrink: 0 }} />
             <div>
               <strong>Dispatch Failed: </strong>
               <span>{errorMessage}</span>
@@ -318,20 +368,7 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
         )}
 
         {successMessage && (
-          <div
-            style={{
-              margin: '16px 24px 0',
-              padding: '12px 14px',
-              borderRadius: '8px',
-              background: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              color: '#34D399',
-              fontSize: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-            }}
-          >
+          <div className="notice-banner notice-ok" style={{ margin: '16px 24px 0', justifyContent: 'flex-start' }}>
             <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
             <span>{successMessage}</span>
           </div>
@@ -341,46 +378,27 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
         <form
           onSubmit={handleSubmit}
           style={{
-            padding: '24px',
+            padding: '20px 24px 22px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '18px',
+            gap: '16px',
             overflowY: 'auto',
           }}
         >
           {/* Target Fleet Selection */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div className="two-col-grid" style={{ gap: '14px' }}>
             <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  marginBottom: '6px',
-                  textTransform: 'uppercase',
-                }}
-              >
-                Target Robot / Fleet Pool
-              </label>
+              <label style={labelStyle}>Target Robot / Fleet Pool</label>
               <select
+                className="fms-select"
+                aria-label="Target Robot or Fleet Pool"
                 value={targetAssignment}
                 onChange={(e) => setTargetAssignment(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '8px',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  outline: 'none',
-                }}
               >
-                <option value="">⚡ Auto-Assign (Open Bidding - Any Available)</option>
+                <option value="">Auto-Assign (Open Bidding)</option>
 
                 {allRobots.length > 0 && (
-                  <optgroup label="🤖 Specific Robots (Direct Assignment)" style={{ background: '#10141E', color: '#00F0FF' }}>
+                  <optgroup label="Specific Robots (Direct Assignment)">
                     {allRobots.map((r) => {
                       const modeLabel = r.mode ? r.mode.toUpperCase() : 'IDLE';
                       const batteryLabel =
@@ -388,12 +406,8 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
                           ? `${Math.round(r.battery * (r.battery <= 1 ? 100 : 1))}%`
                           : '';
                       return (
-                        <option
-                          key={`${r.fleetName}:${r.name}`}
-                          value={`robot:${r.fleetName}:${r.name}`}
-                          style={{ color: '#FFFFFF', background: '#0D111A' }}
-                        >
-                          {r.name} ({r.fleetName} • {modeLabel} {batteryLabel ? `• ${batteryLabel}` : ''})
+                        <option key={`${r.fleetName}:${r.name}`} value={`robot:${r.fleetName}:${r.name}`}>
+                          {r.name} ({r.fleetName} · {modeLabel} {batteryLabel ? `· ${batteryLabel}` : ''})
                         </option>
                       );
                     })}
@@ -401,13 +415,9 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
                 )}
 
                 {fleets.length > 0 && (
-                  <optgroup label="🏭 Fleet Pools (Fleet-Wide Bidding)" style={{ background: '#10141E', color: '#A78BFA' }}>
+                  <optgroup label="Fleet Pools (Fleet-Wide Bidding)">
                     {fleets.map((f) => (
-                      <option
-                        key={f.name}
-                        value={`fleet:${f.name}`}
-                        style={{ color: '#FFFFFF', background: '#0D111A' }}
-                      >
+                      <option key={f.name} value={`fleet:${f.name}`}>
                         Fleet Pool: {f.name} ({f.robots.length} robots)
                       </option>
                     ))}
@@ -417,31 +427,12 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
             </div>
 
             <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  marginBottom: '6px',
-                  textTransform: 'uppercase',
-                }}
-              >
-                Priority Rank
-              </label>
+              <label style={labelStyle}>Priority Rank</label>
               <select
+                className="fms-select"
+                aria-label="Priority Rank"
                 value={priority}
                 onChange={(e) => setPriority(Number(e.target.value))}
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '8px',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  outline: 'none',
-                }}
               >
                 <option value={0}>Standard Priority (Queue 0)</option>
                 <option value={1}>High Priority (Preempt Idle)</option>
@@ -453,67 +444,34 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
           {/* Dynamic Inputs based on Category */}
           {category === 'delivery' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {/* Pickup Place & Dispenser */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '14px' }}>
                 <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-muted)',
-                      marginBottom: '6px',
-                    }}
-                  >
-                    PICKUP WAYPOINT
-                  </label>
+                  <label style={labelStyle}>Pickup Waypoint</label>
                   <select
+                    className="fms-select"
+                    aria-label="Pickup Waypoint"
                     value={pickupPlace}
                     onChange={(e) => setPickupPlace(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '8px',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
                   >
-                    {allWaypoints.map((wp) => (
-                      <option key={wp} value={wp}>
-                        {wp}
-                      </option>
+                    {Object.entries(waypointsByLevel).map(([lvl, wps]) => (
+                      <optgroup key={lvl} label={`Floor ${lvl}`}>
+                        {wps.map((wp) => (
+                          <option key={wp} value={wp}>
+                            {wp} ({lvl})
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-muted)',
-                      marginBottom: '6px',
-                    }}
-                  >
-                    DISPENSER HANDLER
-                  </label>
+                  <label style={labelStyle}>Dispenser Handler</label>
                   <select
+                    className="fms-select"
+                    aria-label="Dispenser Handler"
                     value={pickupDispenser}
                     onChange={(e) => setPickupDispenser(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '8px',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
                   >
                     {availableDispensers.map((disp) => (
                       <option key={disp} value={disp}>
@@ -524,67 +482,34 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
                 </div>
               </div>
 
-              {/* Dropoff Place & Ingestor */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '14px' }}>
                 <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-muted)',
-                      marginBottom: '6px',
-                    }}
-                  >
-                    DROPOFF WAYPOINT
-                  </label>
+                  <label style={labelStyle}>Dropoff Waypoint</label>
                   <select
+                    className="fms-select"
+                    aria-label="Dropoff Waypoint"
                     value={dropoffPlace}
                     onChange={(e) => setDropoffPlace(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '8px',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
                   >
-                    {allWaypoints.map((wp) => (
-                      <option key={wp} value={wp}>
-                        {wp}
-                      </option>
+                    {Object.entries(waypointsByLevel).map(([lvl, wps]) => (
+                      <optgroup key={lvl} label={`Floor ${lvl}`}>
+                        {wps.map((wp) => (
+                          <option key={wp} value={wp}>
+                            {wp} ({lvl})
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-muted)',
-                      marginBottom: '6px',
-                    }}
-                  >
-                    INGESTOR HANDLER
-                  </label>
+                  <label style={labelStyle}>Ingestor Handler</label>
                   <select
+                    className="fms-select"
+                    aria-label="Ingestor Handler"
                     value={dropoffIngestor}
                     onChange={(e) => setDropoffIngestor(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '8px',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
                   >
                     {availableIngestors.map((ing) => (
                       <option key={ing} value={ing}>
@@ -595,67 +520,93 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
                 </div>
               </div>
 
-              {/* Payload SKU & Quantity */}
+              {/* Route Path & Cross-floor Indicator */}
+              {pickupPlace && dropoffPlace && (
+                <div
+                  style={{
+                    padding: '9px 12px',
+                    borderRadius: '8px',
+                    background:
+                      pickupPlace === dropoffPlace
+                        ? 'rgba(239, 68, 68, 0.1)'
+                        : 'rgba(0, 240, 255, 0.05)',
+                    border: `1px solid ${
+                      pickupPlace === dropoffPlace
+                        ? 'rgba(239, 68, 68, 0.35)'
+                        : 'rgba(0, 240, 255, 0.2)'
+                    }`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    fontSize: '11.5px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Route:</span>
+                    <strong style={{ color: 'var(--accent-sky)' }}>{pickupPlace}</strong>
+                    <span style={{ color: 'var(--text-muted)' }}>➔</span>
+                    <strong style={{ color: 'var(--accent-emerald)' }}>{dropoffPlace}</strong>
+                  </div>
+                  {pickupPlace === dropoffPlace ? (
+                    <span style={{ color: '#EF4444', fontWeight: 600 }}>
+                      ⚠️ Same point error
+                    </span>
+                  ) : (
+                    (() => {
+                      const lPickup = findLevelOfWaypoint(pickupPlace);
+                      const lDropoff = findLevelOfWaypoint(dropoffPlace);
+                      if (lPickup && lDropoff && lPickup !== lDropoff) {
+                        return (
+                          <span
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: '5px',
+                              background: 'rgba(139, 92, 246, 0.2)',
+                              color: '#DDD6FE',
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                            }}
+                          >
+                            Multi-Floor: {lPickup} ➔ {lDropoff} (Lift Required)
+                          </span>
+                        );
+                      }
+                      return (
+                        <span style={{ color: 'var(--accent-emerald)', fontSize: '10.5px', fontWeight: 600 }}>
+                          Same Level: {lPickup || 'Direct'}
+                        </span>
+                      );
+                    })()
+                  )}
+                </div>
+              )}
+
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '14px' }}>
                 <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-muted)',
-                      marginBottom: '6px',
-                    }}
-                  >
-                    PAYLOAD SKU / ITEM
-                  </label>
+                  <label style={labelStyle}>Payload SKU / Item</label>
                   <input
                     type="text"
+                    aria-label="Payload SKU or Item"
+                    className="fms-input"
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
                     placeholder="e.g. coke, snack_box, pallet_batch"
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '8px',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      outline: 'none',
-                      fontFamily: 'var(--font-mono)',
-                    }}
+                    style={{ fontFamily: 'var(--font-mono)' }}
                   />
                 </div>
 
                 <div>
-                  <label
-                    style={{
-                      display: 'block',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: 'var(--text-muted)',
-                      marginBottom: '6px',
-                    }}
-                  >
-                    QUANTITY
-                  </label>
+                  <label style={labelStyle}>Quantity</label>
                   <input
                     type="number"
+                    aria-label="Payload Quantity"
+                    className="fms-input"
                     min={1}
                     max={100}
                     value={quantity}
                     onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '8px',
-                      color: '#FFFFFF',
-                      fontSize: '13px',
-                      outline: 'none',
-                    }}
+                    style={{ fontFamily: 'var(--font-mono)' }}
                   />
                 </div>
               </div>
@@ -665,37 +616,20 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
           {category === 'patrol' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: 'var(--text-muted)',
-                    marginBottom: '6px',
-                  }}
-                >
-                  PATROL WAYPOINT SEQUENCE
-                </label>
+                <label style={labelStyle}>Patrol Waypoint Sequence</label>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {patrolWaypoints.map((wp, index) => (
                     <div key={index} style={{ display: 'flex', gap: '8px' }}>
                       <select
+                        className="fms-select"
+                        aria-label={`Patrol waypoint step ${index + 1}`}
                         value={wp}
                         onChange={(e) => {
                           const updated = [...patrolWaypoints];
                           updated[index] = e.target.value;
                           setPatrolWaypoints(updated);
                         }}
-                        style={{
-                          flex: 1,
-                          padding: '8px 12px',
-                          background: 'var(--bg-surface-elevated)',
-                          border: '1px solid var(--border-subtle)',
-                          borderRadius: '6px',
-                          color: '#FFFFFF',
-                          fontSize: '12px',
-                          outline: 'none',
-                        }}
+                        style={{ flex: 1 }}
                       >
                         {allWaypoints.map((w) => (
                           <option key={w} value={w}>
@@ -706,12 +640,10 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
                       {patrolWaypoints.length > 1 && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setPatrolWaypoints(patrolWaypoints.filter((_, i) => i !== index))
-                          }
-                          className="btn btn-secondary btn-sm"
+                          onClick={() => setPatrolWaypoints(patrolWaypoints.filter((_, i) => i !== index))}
+                          className="btn btn-danger btn-sm"
                         >
-                          <Trash2 size={14} color="#EF4444" />
+                          <Trash2 size={14} />
                         </button>
                       )}
                     </div>
@@ -731,25 +663,26 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    color: 'var(--text-muted)',
-                    marginBottom: '6px',
-                  }}
-                >
-                  PATROL ROUNDS: {rounds}
-                </label>
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  background: 'rgba(255, 255, 255, 0.02)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                  <span style={{ ...labelStyle, marginBottom: 0 }}>Patrol Rounds</span>
+                  <span className="mono-telemetry" style={{ fontWeight: 700 }}>{rounds}x</span>
+                </div>
                 <input
                   type="range"
+                  aria-label="Patrol Rounds"
                   min={1}
                   max={10}
                   value={rounds}
                   onChange={(e) => setRounds(Number(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--accent-cyan)' }}
+                  style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
                 />
               </div>
             </div>
@@ -757,31 +690,8 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
 
           {category === 'clean' && (
             <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  marginBottom: '6px',
-                }}
-              >
-                TARGET SANITIZATION ZONE
-              </label>
-              <select
-                value={cleanZone}
-                onChange={(e) => setCleanZone(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '8px',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  outline: 'none',
-                }}
-              >
+              <label style={labelStyle}>Target Sanitization Zone</label>
+              <select className="fms-select" aria-label="Target Sanitization Zone" value={cleanZone} onChange={(e) => setCleanZone(e.target.value)}>
                 <option value="zone_1">zone_1 (Concourse North Terminal)</option>
                 <option value="zone_2">zone_2 (Central Plaza & Food Court)</option>
                 <option value="zone_3">zone_3 (Concourse South Terminal)</option>
@@ -793,35 +703,21 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
 
           {category === 'move' && (
             <div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  marginBottom: '6px',
-                }}
-              >
-                DESTINATION WAYPOINT
-              </label>
+              <label style={labelStyle}>Destination Waypoint</label>
               <select
+                className="fms-select"
+                aria-label="Destination Waypoint"
                 value={destinationWaypoint}
                 onChange={(e) => setDestinationWaypoint(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '8px',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  outline: 'none',
-                }}
               >
-                {allWaypoints.map((wp) => (
-                  <option key={wp} value={wp}>
-                    {wp}
-                  </option>
+                {Object.entries(waypointsByLevel).map(([lvl, wps]) => (
+                  <optgroup key={lvl} label={`Floor ${lvl}`}>
+                    {wps.map((wp) => (
+                      <option key={wp} value={wp}>
+                        {wp} ({lvl})
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>
@@ -833,8 +729,8 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'flex-end',
-              gap: '12px',
-              marginTop: '10px',
+              gap: '10px',
+              marginTop: '6px',
               paddingTop: '16px',
               borderTop: '1px solid var(--border-subtle)',
             }}
@@ -843,7 +739,7 @@ export const TaskDispatcherModal: React.FC<TaskDispatcherModalProps> = ({
               Cancel
             </button>
             <button type="submit" disabled={isSubmitting} className="btn btn-primary">
-              <Send size={15} />
+              <Send size={14} />
               <span>{isSubmitting ? 'Dispatching...' : 'Dispatch Mission'}</span>
             </button>
           </div>

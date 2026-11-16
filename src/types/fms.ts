@@ -17,8 +17,9 @@ export interface FmsSettings {
   autoConnect: boolean;
   simulationMode: boolean;
   soundEnabled: boolean;
-  theme: 'dark' | 'midnight' | 'cyber';
+  theme: 'dark' | 'light' | 'midnight' | 'cyber';
   refreshIntervalMs: number;
+  language?: 'en' | 'vi';
 }
 
 export interface MapLayerConfig {

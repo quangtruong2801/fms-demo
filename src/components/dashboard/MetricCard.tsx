@@ -1,80 +1,94 @@
-import React from 'react';
+import type { FC, ReactNode } from 'react';
 
 interface MetricCardProps {
   title: string;
   value: string | number;
   subtitle?: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   trend?: string;
   trendColor?: string;
   accentColor?: string;
+  progress?: number;
+  onClick?: () => void;
 }
 
-export const MetricCard: React.FC<MetricCardProps> = ({
+export const MetricCard: FC<MetricCardProps> = ({
   title,
   value,
   subtitle,
   icon,
   trend,
   trendColor = 'var(--accent-emerald)',
-  accentColor = 'var(--accent-cyan)',
+  accentColor = 'var(--accent-primary)',
+  progress,
+  onClick,
 }) => {
   return (
     <div
-      className="glass-panel"
+      onClick={onClick}
+      className={`glass-panel ${onClick ? 'glass-panel-interactive' : ''}`}
       style={{
-        padding: '20px',
+        padding: '18px 20px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        position: 'relative',
-        overflow: 'hidden',
+        cursor: onClick ? 'pointer' : 'default',
       }}
     >
-      {/* Top subtle highlight glow */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '2px',
-          background: `linear-gradient(90deg, ${accentColor} 0%, transparent 100%)`,
-        }}
-      />
-
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <div>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+        <div style={{ minWidth: 0 }}>
+          <span
+            style={{
+              fontSize: '13.5px',
+              fontWeight: 600,
+              color: 'var(--text-secondary)',
+            }}
+          >
             {title}
           </span>
           <div
+            className="tabular-nums"
             style={{
               fontSize: '28px',
               fontWeight: 700,
-              color: '#FFFFFF',
-              fontFamily: 'var(--font-mono)',
+              color: 'var(--text-primary)',
               marginTop: '4px',
+              lineHeight: 1.2,
             }}
           >
             {value}
           </div>
         </div>
+
         <div
           style={{
-            padding: '10px',
-            borderRadius: '10px',
-            background: 'rgba(255, 255, 255, 0.04)',
+            width: '36px',
+            height: '36px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--bg-surface-elevated)',
             border: '1px solid var(--border-subtle)',
             color: accentColor,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            flexShrink: 0,
           }}
         >
           {icon}
         </div>
       </div>
+
+      {typeof progress === 'number' && (
+        <div className="progress-track" style={{ marginTop: '12px' }}>
+          <div
+            className="progress-fill"
+            style={{
+              width: `${Math.max(0, Math.min(100, progress))}%`,
+              background: accentColor,
+            }}
+          />
+        </div>
+      )}
 
       {(subtitle || trend) && (
         <div
@@ -82,15 +96,40 @@ export const MetricCard: React.FC<MetricCardProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginTop: '16px',
-            paddingTop: '12px',
+            gap: '8px',
+            marginTop: typeof progress === 'number' ? '12px' : '14px',
+            paddingTop: '10px',
             borderTop: '1px solid var(--border-subtle)',
-            fontSize: '11px',
+            fontSize: '12.5px',
           }}
         >
-          {subtitle && <span style={{ color: 'var(--text-muted)' }}>{subtitle}</span>}
+          {subtitle && (
+            <span
+              style={{
+                color: 'var(--text-muted)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {subtitle}
+            </span>
+          )}
           {trend && (
-            <span style={{ color: trendColor, fontWeight: 600, fontFamily: 'var(--font-mono)' }}>
+            <span
+              style={{
+                color: trendColor,
+                fontWeight: 700,
+                fontSize: '12px',
+                fontFamily: 'var(--font-mono)',
+                padding: '2.5px 7px',
+                borderRadius: 'var(--radius-xs)',
+                background: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
               {trend}
             </span>
           )}

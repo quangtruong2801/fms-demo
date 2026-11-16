@@ -1,15 +1,14 @@
-import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { Layers, Box, Plus, Send, X, Route, RefreshCw } from 'lucide-react';
+import { useRef, useEffect, useState, useCallback, useMemo, type FC, type MouseEvent, type WheelEvent } from 'react';
+import { Layers, Box, Plus, Send, X, Route, RefreshCw, Map as MapIcon } from 'lucide-react';
 import { useFms } from '../../context/FmsContext';
 import { MapControls } from './MapControls';
 import { RobotDetailDrawer } from './RobotDetailDrawer';
 import { ThreeDigitalTwin3D } from './ThreeDigitalTwin3D';
 import { MapLayerConfig } from '../../types/fms';
-import { RobotState } from '../../types/rmf';
 import { computeMapCoordinateSystem } from '../traffic-editor/trafficCoordinates';
 import { getDarkFloorplan } from './floorplanTheme';
 
-export const DigitalTwinMap: React.FC = () => {
+export const DigitalTwinMap: FC = () => {
   const {
     buildingMap,
     refreshBuildingMap,
@@ -358,10 +357,8 @@ export const DigitalTwinMap: React.FC = () => {
         allRobotsOnFloor.forEach((robot) => {
           if (robot.path && robot.path.length > 0) {
             const startPos = toCanvasPos(robot.location.x, robot.location.y);
-            ctx.strokeStyle = '#00F0FF';
-            ctx.lineWidth = 2.5;
-            ctx.shadowColor = '#00F0FF';
-            ctx.shadowBlur = 8;
+            ctx.strokeStyle = '#38BDF8';
+            ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(startPos.x, startPos.y);
             robot.path.forEach((p) => {
@@ -369,14 +366,13 @@ export const DigitalTwinMap: React.FC = () => {
               ctx.lineTo(pt.x, pt.y);
             });
             ctx.stroke();
-            ctx.shadowBlur = 0;
 
             // Target waypoint circle
             const target = toCanvasPos(
               robot.path[robot.path.length - 1].x,
               robot.path[robot.path.length - 1].y,
             );
-            ctx.fillStyle = '#00F0FF';
+            ctx.fillStyle = '#38BDF8';
             ctx.beginPath();
             ctx.arc(target.x, target.y, 4, 0, Math.PI * 2);
             ctx.fill();
@@ -387,10 +383,10 @@ export const DigitalTwinMap: React.FC = () => {
       // 3. Draw Walls
       const isResidualOfficeWalls =
         isCustomFloorplan &&
-        ((currentLevel.wall_segments?.length === 33) ||
-          Boolean(currentLevel.wall_segments?.some((w) => w.x1 > 10 && w.x1 < 25 && w.y1 < 0)));
+        ((currentLevel?.wall_segments?.length === 33) ||
+          Boolean(currentLevel?.wall_segments?.some((w) => w.x1 > 10 && w.x1 < 25 && w.y1 < 0)));
 
-      if (layers.showWalls && currentLevel.wall_segments && !isResidualOfficeWalls) {
+      if (layers.showWalls && currentLevel?.wall_segments && !isResidualOfficeWalls) {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
         ctx.lineWidth = 6;
         ctx.lineCap = 'round';
@@ -543,7 +539,7 @@ export const DigitalTwinMap: React.FC = () => {
 
           // Radar pulse ring for moving robots
           if (robot.mode === 'moving') {
-            ctx.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.arc(0, 0, 18, 0, Math.PI * 2);
@@ -552,19 +548,16 @@ export const DigitalTwinMap: React.FC = () => {
 
           // Robot main body circle
           ctx.fillStyle = isSelected
-            ? '#00F0FF'
+            ? '#38BDF8'
             : robot.mode === 'emergency'
               ? '#EF4444'
               : robot.mode === 'charging'
                 ? '#F59E0B'
                 : '#0284C7';
-          ctx.shadowColor = ctx.fillStyle;
-          ctx.shadowBlur = isSelected ? 16 : 8;
 
           ctx.beginPath();
           ctx.arc(0, 0, 10, 0, Math.PI * 2);
           ctx.fill();
-          ctx.shadowBlur = 0;
 
           // Inner metallic core
           ctx.fillStyle = '#07090E';
@@ -637,7 +630,7 @@ export const DigitalTwinMap: React.FC = () => {
   }, [render]);
 
   // Mouse wheel zoom
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+  const handleWheel = (e: WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
     const nextZoom = Math.min(Math.max(0.3, zoom * zoomFactor), 4.0);
@@ -657,13 +650,13 @@ export const DigitalTwinMap: React.FC = () => {
   };
 
   // Drag to pan
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseDown = (e: MouseEvent<HTMLCanvasElement>) => {
     setIsDragging(true);
     setDragStart({ x: e.clientX - offset.x, y: e.clientY - offset.y });
     setFollowingRobotName(null);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseMove = (e: MouseEvent<HTMLCanvasElement>) => {
     if (!isDragging) return;
     setOffset({
       x: e.clientX - dragStart.x,
@@ -676,7 +669,7 @@ export const DigitalTwinMap: React.FC = () => {
   };
 
   // Click on interactive entities (robots, doors, lifts)
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasClick = (e: MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -735,6 +728,7 @@ export const DigitalTwinMap: React.FC = () => {
     >
       {/* 2D Plan / 3D Three.js Digital Twin Mode Switcher */}
       <div
+        className="hud-panel"
         style={{
           position: 'absolute',
           top: '16px',
@@ -742,52 +736,27 @@ export const DigitalTwinMap: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           gap: '4px',
-          background: 'rgba(10, 14, 22, 0.9)',
-          backdropFilter: 'blur(12px)',
           padding: '4px',
-          borderRadius: '10px',
-          border: '1px solid var(--border-subtle)',
           zIndex: 20,
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)',
+          flexWrap: 'wrap',
+          maxWidth: 'calc(100vw - 120px)',
         }}
       >
         <button
+          type="button"
           onClick={() => setViewMode('2d')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '7px',
-            fontSize: '12px',
-            fontWeight: 600,
-            border: 'none',
-            cursor: 'pointer',
-            background: viewMode === '2d' ? 'var(--accent-cyan)' : 'transparent',
-            color: viewMode === '2d' ? '#07090E' : 'var(--text-secondary)',
-            transition: 'all 0.2s ease',
-          }}
+          className={`pill-tab ${viewMode === '2d' ? 'active' : ''}`}
+          style={{ padding: '6px 12px' }}
           title="Switch to 2D Blueprint Map"
         >
           <Layers size={14} />
           <span>2D Map</span>
         </button>
         <button
+          type="button"
           onClick={() => setViewMode('3d')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '7px',
-            fontSize: '12px',
-            fontWeight: 600,
-            border: 'none',
-            cursor: 'pointer',
-            background: viewMode === '3d' ? 'var(--accent-cyan)' : 'transparent',
-            color: viewMode === '3d' ? '#07090E' : 'var(--text-secondary)',
-            transition: 'all 0.2s ease',
-          }}
+          className={`pill-tab ${viewMode === '3d' ? 'active' : ''}`}
+          style={{ padding: '6px 12px' }}
           title="Switch to 3D Three.js Digital Twin"
         >
           <Box size={14} />
@@ -795,6 +764,7 @@ export const DigitalTwinMap: React.FC = () => {
         </button>
         <div style={{ width: '1px', height: '20px', background: 'var(--border-subtle)', margin: '0 2px' }} />
         <button
+          type="button"
           onClick={async () => {
             if (isRefreshingMap) return;
             setIsRefreshingMap(true);
@@ -808,45 +778,30 @@ export const DigitalTwinMap: React.FC = () => {
             }
           }}
           disabled={isRefreshingMap}
+          className="btn btn-secondary btn-sm"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '7px',
-            fontSize: '12px',
-            fontWeight: 600,
-            border: '1px solid var(--border-subtle)',
             cursor: isRefreshingMap ? 'wait' : 'pointer',
-            background: isRefreshingMap ? 'rgba(0, 240, 255, 0.15)' : 'transparent',
-            color: isRefreshingMap ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-            transition: 'all 0.2s ease',
+            background: isRefreshingMap ? 'rgba(0, 240, 255, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+            color: isRefreshingMap ? 'var(--accent-cyan)' : 'var(--text-primary)',
           }}
           title="Đồng bộ bản đồ mới nhất từ Open-RMF Backend (GET /building-map)"
         >
-          <RefreshCw size={14} className={isRefreshingMap ? 'spin' : ''} />
-          <span>{isRefreshingMap ? 'Syncing...' : 'Sync Map'}</span>
+          <RefreshCw size={13} className={isRefreshingMap ? 'spin' : ''} />
+          <span className="hud-btn-text">{isRefreshingMap ? 'Syncing...' : 'Sync Map'}</span>
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('traffic-editor')}
+          className="btn btn-sm"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '7px',
-            fontSize: '12px',
-            fontWeight: 600,
-            border: '1px solid rgba(0, 240, 255, 0.3)',
-            cursor: 'pointer',
-            background: 'rgba(0, 240, 255, 0.08)',
+            background: 'rgba(0, 240, 255, 0.1)',
+            borderColor: 'rgba(0, 240, 255, 0.3)',
             color: 'var(--accent-cyan)',
-            transition: 'all 0.2s ease',
           }}
           title="Open RMF Traffic Graph Editor (Waypoints & Lanes)"
         >
-          <Route size={14} />
-          <span>Edit Traffic</span>
+          <Route size={13} />
+          <span className="hud-btn-text">Edit Traffic</span>
         </button>
       </div>
 
@@ -864,73 +819,87 @@ export const DigitalTwinMap: React.FC = () => {
             type="button"
             onClick={openQuickTask}
             className="btn btn-primary"
-            style={{ boxShadow: '0 8px 28px rgba(0, 240, 255, 0.25)' }}
+            style={{ boxShadow: '0 8px 28px rgba(0, 240, 255, 0.28)' }}
           >
             <Plus size={16} />
             <span>Create Task</span>
           </button>
         ) : (
           <div
-            className="glass-panel"
+            className="hud-panel"
             style={{
-              width: '320px',
-              padding: '14px',
-              background: 'rgba(10, 14, 22, 0.96)',
-              boxShadow: '0 16px 40px rgba(0, 0, 0, 0.55)',
+              width: '328px',
+              maxWidth: 'calc(100vw - 32px)',
+              padding: '16px',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: '14px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
               <div>
-                <div style={{ color: '#fff', fontWeight: 700, fontSize: '13px' }}>Quick Dispatch</div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '10px', marginTop: '2px' }}>
-                  Send a robot to a waypoint
+                <div style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: '15px', fontFamily: 'var(--font-display)' }}>
+                  Quick Dispatch
+                </div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '12.5px', marginTop: '2px' }}>
+                  Send a robot directly to a waypoint
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowQuickTask(false)}
-                className="btn btn-secondary"
-                style={{ padding: '6px' }}
+                className="modal-close-btn"
+                style={{ width: '28px', height: '28px' }}
                 aria-label="Close quick dispatch"
               >
                 <X size={14} />
               </button>
             </div>
 
-            <label style={{ display: 'block', color: 'var(--text-muted)', fontSize: '10px', marginBottom: '5px' }}>
+            <label
+              style={{
+                display: 'block',
+                color: 'var(--text-secondary)',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginBottom: '6px',
+              }}
+            >
               Destination
             </label>
             <select
+              className="fms-select"
+              aria-label="Quick dispatch destination"
               value={quickDestination}
               onChange={(event) => setQuickDestination(event.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 10px',
-                marginBottom: '10px',
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: '7px',
-                color: '#fff',
-              }}
+              style={{ marginBottom: '12px' }}
             >
               {waypointNames.map((waypoint) => <option key={waypoint} value={waypoint}>{waypoint}</option>)}
             </select>
 
-            <label style={{ display: 'block', color: 'var(--text-muted)', fontSize: '10px', marginBottom: '5px' }}>
+            <label
+              style={{
+                display: 'block',
+                color: 'var(--text-secondary)',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                marginBottom: '6px',
+              }}
+            >
               Robot assignment
             </label>
             <select
+              className="fms-select"
+              aria-label="Quick dispatch robot assignment"
               value={quickTarget}
               onChange={(event) => setQuickTarget(event.target.value)}
-              style={{
-                width: '100%',
-                padding: '9px 10px',
-                marginBottom: '12px',
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: '7px',
-                color: '#fff',
-              }}
+              style={{ marginBottom: '12px' }}
             >
               <option value="">Automatic assignment</option>
               {fleets.flatMap((fleet) => fleet.robots.map((robot) => (
@@ -941,7 +910,10 @@ export const DigitalTwinMap: React.FC = () => {
             </select>
 
             {quickMessage && (
-              <div style={{ color: quickMessage.startsWith('Task dispatched') ? '#10B981' : '#EF4444', fontSize: '11px', marginBottom: '10px' }}>
+              <div
+                className={`notice-banner ${quickMessage.startsWith('Task dispatched') ? 'notice-ok' : 'notice-error'}`}
+                style={{ fontSize: '12.5px', padding: '8px 10px', marginBottom: '12px' }}
+              >
                 {quickMessage}
               </div>
             )}
@@ -951,7 +923,7 @@ export const DigitalTwinMap: React.FC = () => {
               onClick={submitQuickTask}
               disabled={!quickDestination || quickSubmitting}
               className="btn btn-primary"
-              style={{ width: '100%', justifyContent: 'center', opacity: !quickDestination || quickSubmitting ? 0.55 : 1 }}
+              style={{ width: '100%', justifyContent: 'center' }}
             >
               <Send size={14} />
               <span>{quickSubmitting ? 'Dispatching...' : 'Dispatch Task'}</span>
@@ -977,6 +949,37 @@ export const DigitalTwinMap: React.FC = () => {
               cursor: isDragging ? 'grabbing' : 'crosshair',
             }}
           />
+
+          {buildingMap.levels.length === 0 && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '24px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                background: 'var(--bg-glass)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid var(--border-medium)',
+                padding: '12px 20px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                zIndex: 10,
+                boxShadow: 'var(--shadow-elevation)',
+              }}
+            >
+              <MapIcon size={18} color="var(--accent-sky)" />
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  Chưa có sơ đồ tòa nhà (Trống)
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  Backend đang tắt hoặc chưa tải sơ đồ. Bạn có thể nhập sơ đồ trong Traffic Editor.
+                </div>
+              </div>
+            </div>
+          )}
 
           <MapControls
             zoom={zoom}

@@ -100,7 +100,7 @@ export class RmfClient {
         this.connected = false;
         onConnectChange?.(false);
       });
-    } catch (e) {
+    } catch {
       this.connected = false;
       onConnectChange?.(false);
     }

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, type FC, type SubmitEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { X, Bot, Wifi, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 import { describeApiError, rmfClient } from '../../services/rmf-client';
 import { FleetConfigRecord, RobotRecord } from '../../types/fmsApi';
 import { errorBoxStyle, hintStyle, inputStyle, labelStyle } from './formStyles';
@@ -13,7 +13,7 @@ interface Props {
   onSaved: (text: string) => void;
 }
 
-export const RobotModal: React.FC<Props> = ({ robot, fleets, defaultFleet, onClose, onSaved }) => {
+export const RobotModal: FC<Props> = ({ robot, fleets, defaultFleet, onClose, onSaved }) => {
   const isEdit = Boolean(robot);
   const [fleetName, setFleetName] = useState<string>(robot?.fleet_name ?? defaultFleet ?? fleets[0]?.name ?? '');
   const [name, setName] = useState<string>(robot?.name ?? '');
@@ -27,6 +27,14 @@ export const RobotModal: React.FC<Props> = ({ robot, fleets, defaultFleet, onClo
   const [probing, setProbing] = useState<boolean>(false);
 
   const navGraph = fleets.find((item) => item.name === fleetName)?.config.nav_graph ?? '';
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   useEffect(() => {
     if (!navGraph) {
@@ -59,7 +67,7 @@ export const RobotModal: React.FC<Props> = ({ robot, fleets, defaultFleet, onClo
     }
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
     if (!fleetName) {
@@ -94,18 +102,8 @@ export const RobotModal: React.FC<Props> = ({ robot, fleets, defaultFleet, onClo
 
   return createPortal(
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 99999,
-        background: 'rgba(3, 7, 18, 0.85)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px',
-      }}
+      className="modal-overlay"
+      style={{ zIndex: 99999 }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -113,72 +111,65 @@ export const RobotModal: React.FC<Props> = ({ robot, fleets, defaultFleet, onClo
       <div
         className="modal-card"
         style={{
-          maxWidth: '540px',
-          width: '100%',
-          background: 'linear-gradient(180deg, #0F172A 0%, #0B1120 100%)',
+          maxWidth: '550px',
           border: '1px solid rgba(0, 240, 255, 0.25)',
           boxShadow: '0 0 50px rgba(0, 240, 255, 0.1), 0 25px 60px rgba(0, 0, 0, 0.85)',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          style={{
-            padding: '16px 20px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            background: 'linear-gradient(90deg, rgba(0, 240, 255, 0.05) 0%, rgba(13, 18, 29, 0.6) 100%)',
-          }}
-        >
-          <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF', letterSpacing: '0.03em' }}>
-            {isEdit ? `EDIT ROBOT: ${robot?.name}` : 'ADD NEW ROBOT'}
-          </h3>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onClose}
-            style={{ padding: '6px', borderRadius: '6px' }}
-          >
+        <div className="modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div className="section-icon">
+              <Bot size={18} />
+            </div>
+            <div>
+              <h3 style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF', letterSpacing: '0.02em' }}>
+                {isEdit ? `EDIT ROBOT: ${robot?.name}` : 'REGISTER NEW ROBOT'}
+              </h3>
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                Configure robot API endpoint, authentication & charger dock
+              </p>
+            </div>
+          </div>
+
+          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Close">
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={submit} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <label style={labelStyle}>
-            Target Fleet
-            <select
-              style={inputStyle}
-              value={fleetName}
-              onChange={(e) => {
-                setFleetName(e.target.value);
-                setCharger('');
-              }}
-              disabled={isEdit}
-            >
-              {fleets.length === 0 && <option value="">No fleet available - create one first</option>}
-              {fleets.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        <form onSubmit={submit} style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <label style={labelStyle}>
+              Target Fleet
+              <select
+                style={{ ...inputStyle, opacity: isEdit ? 0.65 : 1 }}
+                value={fleetName}
+                onChange={(e) => {
+                  setFleetName(e.target.value);
+                  setCharger('');
+                }}
+                disabled={isEdit}
+              >
+                {fleets.length === 0 && <option value="">No fleet available - create one first</option>}
+                {fleets.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-          <label style={labelStyle}>
-            Robot Identifier
-            <input
-              style={inputStyle}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={isEdit}
-              placeholder="e.g. sim1 or axbot1"
-            />
-          </label>
+            <label style={labelStyle}>
+              Robot Identifier
+              <input
+                style={{ ...inputStyle, opacity: isEdit ? 0.65 : 1, fontFamily: 'var(--font-mono)' }}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={isEdit}
+                placeholder="e.g. sim1 or axbot1"
+              />
+            </label>
+          </div>
 
           <label style={labelStyle}>
             Home Charger Waypoint
@@ -197,7 +188,7 @@ export const RobotModal: React.FC<Props> = ({ robot, fleets, defaultFleet, onClo
           <label style={labelStyle}>
             Robot REST API Base URL
             <input
-              style={inputStyle}
+              style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }}
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
               placeholder="http://192.168.25.25:8090"
@@ -212,39 +203,72 @@ export const RobotModal: React.FC<Props> = ({ robot, fleets, defaultFleet, onClo
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
               autoComplete="off"
+              placeholder="Enter robot API secret"
             />
-            <span style={hintStyle}>Stored securely in FMS backend database.</span>
+            <span style={hintStyle}>Stored securely in the FMS backend database.</span>
           </label>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              background: 'rgba(255, 255, 255, 0.02)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => void testConnection()}
               disabled={probing || !baseUrl.trim()}
             >
-              {probing ? 'Testing Connection...' : 'Test Connection'}
+              <Wifi size={13} />
+              <span>{probing ? 'Testing Connection...' : 'Test Connection'}</span>
             </button>
             {probe && (
-              <span style={{ fontSize: '12px', color: probe.reachable ? '#34D399' : '#F87171' }}>
-                {probe.detail}
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '12px',
+                  color: probe.reachable ? '#34D399' : '#FCA5A5',
+                }}
+              >
+                {probe.reachable ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                <span>{probe.detail}</span>
               </span>
             )}
           </div>
 
           {error && <div style={errorBoxStyle}>{error}</div>}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px', paddingTop: '14px', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '10px',
+              marginTop: '6px',
+              paddingTop: '14px',
+              borderTop: '1px solid var(--border-subtle)',
+            }}
+          >
             <button type="button" className="btn btn-secondary" onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Robot'}
+              <Save size={14} />
+              <span>{submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Add Robot'}</span>
             </button>
           </div>
         </form>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 };

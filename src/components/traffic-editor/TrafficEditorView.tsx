@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import { useRef, useEffect, useState, useCallback, useMemo, type FC, type MouseEvent, type WheelEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MousePointer,
@@ -28,7 +28,6 @@ import {
   ExternalLink,
   Loader2,
   Layers,
-  Sparkles,
   Database,
   Clock,
   FilePlus,
@@ -60,7 +59,7 @@ type EditorTool =
   | 'toggle-closure'
   | 'delete';
 
-export const TrafficEditorView: React.FC = () => {
+export const TrafficEditorView: FC = () => {
   const navigate = useNavigate();
   const {
     buildingMap,
@@ -70,8 +69,10 @@ export const TrafficEditorView: React.FC = () => {
     saveBuildingMap,
     resetBuildingMap,
     setActiveTab,
+    settings,
   } = useFms();
 
+  const isLightMode = settings.theme === 'light';
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Selection states
@@ -91,7 +92,11 @@ export const TrafficEditorView: React.FC = () => {
   // Map visuals & overlay states
   const [showFloorplan, setShowFloorplan] = useState<boolean>(true);
   const [floorplanOpacity, setFloorplanOpacity] = useState<number>(0.3);
-  const [darkFloorplan, setDarkFloorplan] = useState<boolean>(true);
+  const [darkFloorplan, setDarkFloorplan] = useState<boolean>(() => settings.theme !== 'light');
+
+  useEffect(() => {
+    setDarkFloorplan(settings.theme !== 'light');
+  }, [settings.theme]);
   const [showWalls, setShowWalls] = useState<boolean>(true);
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [snapToGrid, setSnapToGrid] = useState<boolean>(true);
@@ -138,7 +143,6 @@ export const TrafficEditorView: React.FC = () => {
   const [showDraftsModal, setShowDraftsModal] = useState<boolean>(false);
   const [draftsList, setDraftsList] = useState<TrafficMapDraft[]>([]);
   const [detectedDraftBanner, setDetectedDraftBanner] = useState<TrafficMapDraft | null>(null);
-  const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
 
   // Save & Deploy to RMF API states
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -230,19 +234,7 @@ export const TrafficEditorView: React.FC = () => {
   );
 
   const effectiveScale = coordSys.effectiveScale;
-  const isMetric = coordSys.hasImage || !coordSys.isPixelMode;
   const meterScale = 1;
-  const originOffset = useMemo(
-    () => ({
-      minX: 0,
-      maxX: coordSys.imageWidth,
-      minY: -coordSys.imageHeight,
-      maxY: 0,
-      width: coordSys.canvasWidth,
-      height: coordSys.canvasHeight,
-    }),
-    [coordSys.imageWidth, coordSys.imageHeight, coordSys.canvasWidth, coordSys.canvasHeight]
-  );
 
   // Coordinate transforms
   const toCanvasPos = coordSys.toCanvasPos;
@@ -1127,7 +1119,7 @@ export const TrafficEditorView: React.FC = () => {
   };
 
   // Canvas Mouse Events
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+  const handleWheel = (e: WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
     const nextZoom = Math.min(Math.max(0.2, zoom * zoomFactor), 4.5);
@@ -1144,7 +1136,7 @@ export const TrafficEditorView: React.FC = () => {
     setZoom(nextZoom);
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseDown = (e: MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -1255,7 +1247,7 @@ export const TrafficEditorView: React.FC = () => {
     }
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseMove = (e: MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -1376,11 +1368,11 @@ export const TrafficEditorView: React.FC = () => {
     ctx.scale(dpr, dpr);
 
     // Deep Blueprint Background
-    ctx.fillStyle = '#06080E';
+    ctx.fillStyle = isLightMode ? '#F1F5F9' : '#06080E';
     ctx.fillRect(0, 0, width, height);
 
     // Grid Rendering
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.05)';
+    ctx.strokeStyle = isLightMode ? 'rgba(0, 0, 0, 0.06)' : 'rgba(0, 240, 255, 0.05)';
     ctx.lineWidth = 1;
     const gridSize = 40 * zoom;
     const startX = offset.x % gridSize;
@@ -1414,7 +1406,7 @@ export const TrafficEditorView: React.FC = () => {
 
     // 2. Draw Walls for Spatial Reference
     if (showWalls && currentLevel?.wall_segments) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.strokeStyle = isLightMode ? '#94A3B8' : 'rgba(255, 255, 255, 0.25)';
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
       currentLevel.wall_segments.forEach((w) => {
@@ -1454,7 +1446,7 @@ export const TrafficEditorView: React.FC = () => {
 
       // Selected / Hovered Halo
       if (isSelected || isHovered) {
-        ctx.strokeStyle = isSelected ? '#00F0FF' : 'rgba(0, 240, 255, 0.4)';
+        ctx.strokeStyle = isSelected ? '#38BDF8' : 'rgba(56, 189, 248, 0.4)';
         ctx.lineWidth = 9;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -1470,7 +1462,7 @@ export const TrafficEditorView: React.FC = () => {
         ctx.lineWidth = 3.5;
         ctx.setLineDash([8, 6]);
       } else {
-        ctx.strokeStyle = isSelected ? '#FFFFFF' : '#00F0FF';
+        ctx.strokeStyle = isSelected ? (isLightMode ? '#0284C7' : '#FFFFFF') : (isLightMode ? '#2563EB' : '#38BDF8');
         ctx.lineWidth = 3;
         ctx.setLineDash([6, 6]);
       }
@@ -1506,7 +1498,7 @@ export const TrafficEditorView: React.FC = () => {
         ctx.stroke();
       } else if (lane.two_way) {
         // Double-ended arrow
-        ctx.fillStyle = isSelected ? '#00F0FF' : 'rgba(0, 240, 255, 0.9)';
+        ctx.fillStyle = isSelected ? '#38BDF8' : 'rgba(56, 189, 248, 0.9)';
         ctx.beginPath();
         // Arrow pointing right
         ctx.moveTo(5, -4);
@@ -1519,7 +1511,7 @@ export const TrafficEditorView: React.FC = () => {
         ctx.fill();
       } else {
         // Single forward arrow
-        ctx.fillStyle = isSelected ? '#00F0FF' : 'rgba(0, 240, 255, 0.95)';
+        ctx.fillStyle = isSelected ? '#38BDF8' : 'rgba(56, 189, 248, 0.95)';
         ctx.beginPath();
         ctx.moveTo(-5, -5);
         ctx.lineTo(8, 0);
@@ -1559,13 +1551,13 @@ export const TrafficEditorView: React.FC = () => {
 
       // Outer Selection Glow
       if (isSelected || isLaneSource) {
-        ctx.strokeStyle = isLaneSource ? '#F59E0B' : '#00F0FF';
+        ctx.strokeStyle = isLaneSource ? '#F59E0B' : '#38BDF8';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.fillStyle = isLaneSource ? 'rgba(245, 158, 11, 0.25)' : 'rgba(0, 240, 255, 0.25)';
+        ctx.fillStyle = isLaneSource ? 'rgba(245, 158, 11, 0.25)' : 'rgba(56, 189, 248, 0.25)';
         ctx.fill();
       } else if (isHovered) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
@@ -1606,7 +1598,7 @@ export const TrafficEditorView: React.FC = () => {
         ctx.fillText('P', p.x, p.y + 3);
       } else {
         // Regular Waypoint
-        ctx.fillStyle = isSelected ? '#00F0FF' : '#38BDF8';
+        ctx.fillStyle = isSelected ? '#38BDF8' : '#0284C7';
         ctx.beginPath();
         ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
         ctx.fill();
@@ -1618,7 +1610,7 @@ export const TrafficEditorView: React.FC = () => {
       // Labels
       if (showLabels && v.name) {
         ctx.font = isSelected ? 'bold 11px "JetBrains Mono"' : '10px "JetBrains Mono"';
-        ctx.fillStyle = isSelected ? '#00F0FF' : 'rgba(255, 255, 255, 0.75)';
+        ctx.fillStyle = isSelected ? '#38BDF8' : isLightMode ? '#0F172A' : 'rgba(255, 255, 255, 0.75)';
         ctx.textAlign = 'left';
         ctx.fillText(v.name, p.x + 9, p.y + 3.5);
       }
@@ -1680,27 +1672,30 @@ export const TrafficEditorView: React.FC = () => {
       {/* TOP WORKSPACE TOOLBAR */}
       <div
         style={{
-          height: '56px',
-          background: 'var(--bg-secondary)',
+          minHeight: '58px',
+          background: 'var(--bg-card)',
+          WebkitBackdropFilter: 'blur(14px)',
+          backdropFilter: 'blur(14px)',
           borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '0 16px',
+          padding: '8px 16px',
           zIndex: 20,
           gap: '12px',
           flexShrink: 0,
+          flexWrap: 'wrap',
         }}
       >
         {/* Left: Studio branding & Floor/Graph switchers */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
             <div
               style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(0, 240, 255, 0.05) 100%)',
+                width: '34px',
+                height: '34px',
+                borderRadius: '9px',
+                background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(14, 165, 233, 0.08) 100%)',
                 border: '1px solid var(--border-glow)',
                 display: 'flex',
                 alignItems: 'center',
@@ -1708,39 +1703,33 @@ export const TrafficEditorView: React.FC = () => {
                 color: 'var(--accent-cyan)',
               }}
             >
-              <Route size={18} />
+              <Route size={17} />
             </div>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF', letterSpacing: '0.3px' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700, fontFamily: 'var(--font-display)', color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
                 Traffic Graph Editor
               </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                RMF Waypoints & Lanes Studio
+              <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+                RMF Waypoints &amp; Lanes Studio
               </div>
             </div>
           </div>
 
-          <div style={{ width: '1px', height: '28px', background: 'var(--border-subtle)' }} />
+          <div style={{ width: '1px', height: '26px', background: 'var(--border-subtle)' }} />
 
           {/* Floor Level selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>LEVEL:</span>
-            <div style={{ display: 'flex', background: 'var(--bg-surface)', borderRadius: '6px', padding: '2px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', fontWeight: 700 }}>
+              LVL
+            </span>
+            <div className="pill-tabs" style={{ padding: '3px', borderRadius: '8px' }}>
               {buildingMap.levels.map((lvl) => (
                 <button
                   key={lvl.name}
+                  type="button"
                   onClick={() => setSelectedFloor(lvl.name)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '4px',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    border: 'none',
-                    cursor: 'pointer',
-                    background: selectedFloor === lvl.name ? 'var(--accent-cyan)' : 'transparent',
-                    color: selectedFloor === lvl.name ? '#07090E' : 'var(--text-secondary)',
-                    transition: 'all 0.15s',
-                  }}
+                  className={`pill-tab ${selectedFloor === lvl.name ? 'active' : ''}`}
+                  style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '6px' }}
                 >
                   {lvl.name}
                 </button>
@@ -1750,21 +1739,16 @@ export const TrafficEditorView: React.FC = () => {
 
           {/* Graph selector */}
           {currentLevel?.nav_graphs && currentLevel.nav_graphs.length > 1 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>GRAPH:</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', fontWeight: 700 }}>
+                GRAPH
+              </span>
               <select
+                className="fms-select"
+                aria-label="Select navigation graph"
                 value={selectedGraphIndex}
                 onChange={(e) => setSelectedGraphIndex(parseInt(e.target.value, 10))}
-                style={{
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '6px',
-                  padding: '4px 8px',
-                  fontSize: '11px',
-                  outline: 'none',
-                  cursor: 'pointer',
-                }}
+                style={{ width: 'auto', padding: '5px 10px', fontSize: '11.5px', borderRadius: '8px' }}
               >
                 {currentLevel.nav_graphs.map((g, idx) => (
                   <option key={idx} value={idx}>
@@ -1778,14 +1762,13 @@ export const TrafficEditorView: React.FC = () => {
 
         {/* Center: Interactive Tool Palette */}
         <div
+          className="pill-tabs"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            background: 'var(--bg-surface)',
+            background: 'var(--bg-surface-elevated)',
             border: '1px solid var(--border-subtle)',
-            borderRadius: '8px',
-            padding: '3px',
-            gap: '2px',
+            borderRadius: '10px',
+            padding: '4px',
+            gap: '3px',
           }}
         >
           {(
@@ -1802,6 +1785,7 @@ export const TrafficEditorView: React.FC = () => {
             return (
               <button
                 key={t.id}
+                type="button"
                 onClick={() => {
                   setActiveTool(t.id);
                   setLaneStartVertex(null);
@@ -1811,14 +1795,15 @@ export const TrafficEditorView: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  padding: '6px 10px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: isActive ? 'rgba(0, 240, 255, 0.2)' : 'transparent',
-                  color: isActive ? 'var(--accent-cyan)' : 'var(--text-secondary)',
+                  padding: '6px 11px',
+                  borderRadius: '7px',
+                  border: '1px solid',
+                  borderColor: isActive ? 'var(--accent-primary)' : 'transparent',
+                  background: isActive ? 'var(--accent-primary-subtle)' : 'transparent',
+                  color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
                   cursor: 'pointer',
                   fontSize: '12px',
-                  fontWeight: isActive ? 600 : 500,
+                  fontWeight: isActive ? 700 : 500,
                   transition: 'all 0.15s ease',
                   outline: 'none',
                 }}
@@ -1843,24 +1828,26 @@ export const TrafficEditorView: React.FC = () => {
         </div>
 
         {/* Right: History, Import/Export, Drafts, Save */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
           {/* Undo / Redo */}
-          <div style={{ display: 'flex', gap: '2px' }}>
+          <div style={{ display: 'flex', gap: '3px' }}>
             <button
+              type="button"
               onClick={handleUndo}
               disabled={historyIndex <= 0}
               className="btn btn-secondary btn-sm"
               title="Undo (Ctrl+Z)"
-              style={{ padding: '6px 8px', opacity: historyIndex <= 0 ? 0.4 : 1 }}
+              style={{ padding: '6px 9px' }}
             >
               <Undo2 size={14} />
             </button>
             <button
+              type="button"
               onClick={handleRedo}
               disabled={historyIndex >= history.length - 1}
               className="btn btn-secondary btn-sm"
               title="Redo (Ctrl+Y)"
-              style={{ padding: '6px 8px', opacity: historyIndex >= history.length - 1 ? 0.4 : 1 }}
+              style={{ padding: '6px 9px' }}
             >
               <Redo2 size={14} />
             </button>
@@ -1870,26 +1857,27 @@ export const TrafficEditorView: React.FC = () => {
 
           {/* Import / Export */}
           <button
+            type="button"
             onClick={() => setShowImportModal(true)}
             className="btn btn-secondary btn-sm"
             title="Import YAML / JSON"
-            style={{ padding: '6px 10px', fontSize: '12px' }}
           >
-            <Upload size={14} />
-            Import
+            <Upload size={13} />
+            <span>Import</span>
           </button>
           <button
+            type="button"
             onClick={() => setShowExportModal(true)}
             className="btn btn-secondary btn-sm"
             title="Export YAML / JSON"
-            style={{ padding: '6px 10px', fontSize: '12px' }}
           >
-            <Download size={14} />
-            Export
+            <Download size={13} />
+            <span>Export</span>
           </button>
 
           {/* Drafts Manager */}
           <button
+            type="button"
             onClick={() => {
               refreshDraftsList();
               setShowDraftsModal(true);
@@ -1897,27 +1885,21 @@ export const TrafficEditorView: React.FC = () => {
             className="btn btn-secondary btn-sm"
             title="Quản lý bản nháp lưu trữ cục bộ (IndexedDB)"
             style={{
-              padding: '6px 10px',
-              fontSize: '12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: savedDraftsCount > 0 ? 'rgba(0, 240, 255, 0.08)' : undefined,
-              borderColor: savedDraftsCount > 0 ? 'rgba(0, 240, 255, 0.4)' : undefined,
+              background: savedDraftsCount > 0 ? 'rgba(0, 240, 255, 0.09)' : undefined,
+              borderColor: savedDraftsCount > 0 ? 'rgba(0, 240, 255, 0.35)' : undefined,
             }}
           >
-            <Database size={14} color="var(--accent-cyan)" />
+            <Database size={13} color="var(--accent-cyan)" />
             <span>Bản nháp</span>
             {savedDraftsCount > 0 && (
               <span
                 style={{
                   background: 'var(--accent-cyan)',
-                  color: '#07090E',
-                  borderRadius: '10px',
+                  color: '#050811',
+                  borderRadius: '999px',
                   padding: '1px 6px',
                   fontSize: '10px',
                   fontWeight: 700,
-                  marginLeft: '2px',
                 }}
               >
                 {savedDraftsCount}
@@ -1927,33 +1909,25 @@ export const TrafficEditorView: React.FC = () => {
 
           {/* Save & Deploy to RMF */}
           <button
+            type="button"
             onClick={handleSaveChanges}
             disabled={isSaving}
-            className="btn btn-primary btn-sm"
+            className={`btn btn-sm ${isDirty ? 'btn-primary' : 'btn-secondary'}`}
             style={{
-              padding: '6px 14px',
-              fontSize: '12px',
-              opacity: isSaving ? 0.8 : 1,
               cursor: isSaving ? 'wait' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: isDirty
-                ? 'linear-gradient(135deg, var(--accent-cyan) 0%, #0099FF 100%)'
-                : 'linear-gradient(135deg, rgba(0, 240, 255, 0.25) 0%, rgba(0, 153, 255, 0.25) 100%)',
-              color: isDirty ? '#07090E' : 'var(--accent-cyan)',
-              border: isDirty ? 'none' : '1px solid var(--accent-cyan)',
+              borderColor: !isDirty ? 'rgba(0, 240, 255, 0.45)' : undefined,
+              color: !isDirty ? 'var(--accent-cyan)' : undefined,
             }}
             title="Save map, package ZIP with 2D Map & YAML, call POST /building-map and refresh GET /building-map"
           >
             {isSaving ? (
               <>
-                <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+                <Loader2 size={13} className="spin" />
                 <span>{saveStepMessage || 'Saving & Deploying...'}</span>
               </>
             ) : (
               <>
-                <Save size={14} />
+                <Save size={13} />
                 <span>{isDirty ? 'Save Changes' : 'Saved'}</span>
               </>
             )}
@@ -2015,23 +1989,21 @@ export const TrafficEditorView: React.FC = () => {
 
         {/* Floating Quick Action / View Controls (Top Left) */}
         <div
+          className="hud-panel"
           style={{
             position: 'absolute',
             top: '16px',
             left: '16px',
-            background: 'rgba(13, 18, 29, 0.85)',
-            backdropFilter: 'blur(12px)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: '10px',
-            padding: '8px 12px',
+            padding: '7px 12px',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
             zIndex: 10,
+            flexWrap: 'wrap',
           }}
         >
           {/* Snap to grid switch */}
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 500, color: snapToGrid ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={snapToGrid}
@@ -2044,7 +2016,7 @@ export const TrafficEditorView: React.FC = () => {
           <div style={{ width: '1px', height: '16px', background: 'var(--border-subtle)' }} />
 
           {/* Toggle Labels */}
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 500, color: showLabels ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={showLabels}
@@ -2057,7 +2029,7 @@ export const TrafficEditorView: React.FC = () => {
           <div style={{ width: '1px', height: '16px', background: 'var(--border-subtle)' }} />
 
           {/* Toggle Walls */}
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 500, color: showWalls ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={showWalls}
@@ -2070,7 +2042,7 @@ export const TrafficEditorView: React.FC = () => {
           <div style={{ width: '1px', height: '16px', background: 'var(--border-subtle)' }} />
 
           {/* Toggle Floorplan & Opacity */}
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 500, color: showFloorplan ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer' }}>
             <input
               type="checkbox"
               checked={showFloorplan}
@@ -2081,7 +2053,7 @@ export const TrafficEditorView: React.FC = () => {
           </label>
 
           {showFloorplan && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', fontWeight: 500, color: darkFloorplan ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={darkFloorplan}
@@ -2096,6 +2068,7 @@ export const TrafficEditorView: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)' }}>
               <input
                 type="range"
+                aria-label="Floorplan opacity"
                 min="0.05"
                 max="1"
                 step="0.05"
@@ -2110,27 +2083,25 @@ export const TrafficEditorView: React.FC = () => {
         {/* Active Tool Instruction Banner */}
         {!detectedDraftBanner && (
           <div
+            className="hud-panel"
             style={{
               position: 'absolute',
-              top: '16px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              background: 'rgba(13, 18, 29, 0.9)',
-              backdropFilter: 'blur(12px)',
-              border: '1px solid var(--border-glow)',
-              borderRadius: '20px',
-              padding: '6px 18px',
-              fontSize: '12px',
+              top: '62px',
+              left: '16px',
+              borderColor: 'rgba(0, 240, 255, 0.3)',
+              borderRadius: '999px',
+              padding: '5px 14px',
+              fontSize: '11.5px',
               fontWeight: 500,
               color: 'var(--accent-cyan)',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '7px',
               pointerEvents: 'none',
               zIndex: 10,
             }}
           >
-            <Compass size={14} />
+            <Compass size={13} />
             {activeTool === 'select' && 'Click waypoint to edit/drag, or lane to configure properties.'}
             {activeTool === 'add-waypoint' && 'Click anywhere on map to drop a new Waypoint.'}
             {activeTool === 'add-lane' &&
@@ -2148,7 +2119,7 @@ export const TrafficEditorView: React.FC = () => {
           style={{
             position: 'absolute',
             top: '16px',
-            right: currentSelectedVertex || currentSelectedLane ? '340px' : '16px',
+            right: '336px',
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
@@ -2157,39 +2128,39 @@ export const TrafficEditorView: React.FC = () => {
           }}
         >
           <div
+            className="hud-panel"
             style={{
               display: 'flex',
               flexDirection: 'column',
-              background: 'rgba(13, 18, 29, 0.85)',
-              backdropFilter: 'blur(12px)',
-              borderRadius: '8px',
-              border: '1px solid var(--border-subtle)',
               overflow: 'hidden',
             }}
           >
             <button
+              type="button"
               onClick={() => setZoom((z) => Math.min(4.5, z * 1.2))}
-              className="btn btn-secondary"
+              className="btn btn-ghost"
               title="Zoom In"
-              style={{ borderRadius: 0, padding: '8px', border: 'none' }}
+              style={{ borderRadius: 0, padding: '9px' }}
             >
               <ZoomIn size={16} />
             </button>
             <div style={{ height: '1px', background: 'var(--border-subtle)' }} />
             <button
+              type="button"
               onClick={() => setZoom((z) => Math.max(0.2, z * 0.8))}
-              className="btn btn-secondary"
+              className="btn btn-ghost"
               title="Zoom Out"
-              style={{ borderRadius: 0, padding: '8px', border: 'none' }}
+              style={{ borderRadius: 0, padding: '9px' }}
             >
               <ZoomOut size={16} />
             </button>
             <div style={{ height: '1px', background: 'var(--border-subtle)' }} />
             <button
+              type="button"
               onClick={handleResetView}
-              className="btn btn-secondary"
+              className="btn btn-ghost"
               title="Fit View"
-              style={{ borderRadius: 0, padding: '8px', border: 'none' }}
+              style={{ borderRadius: 0, padding: '9px' }}
             >
               <Maximize2 size={16} />
             </button>
@@ -2199,22 +2170,21 @@ export const TrafficEditorView: React.FC = () => {
         {/* Floating Detected Draft Banner */}
         {detectedDraftBanner && (
           <div
+            className="hud-panel"
             style={{
               position: 'absolute',
               top: '16px',
               left: '50%',
               transform: 'translateX(-50%)',
-              background: 'rgba(13, 18, 29, 0.95)',
-              border: '1px solid var(--accent-cyan)',
-              boxShadow: '0 8px 30px rgba(0, 240, 255, 0.3)',
-              borderRadius: '10px',
-              padding: '8px 16px',
+              borderColor: 'rgba(0, 240, 255, 0.55)',
+              boxShadow: '0 10px 34px rgba(0, 240, 255, 0.25)',
+              borderRadius: '11px',
+              padding: '9px 15px',
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
               fontSize: '12px',
               zIndex: 35,
-              backdropFilter: 'blur(10px)',
             }}
           >
             <Clock size={16} color="var(--accent-cyan)" />
@@ -2222,16 +2192,16 @@ export const TrafficEditorView: React.FC = () => {
               Tìm thấy bản nháp chưa lưu: <strong>{detectedDraftBanner.buildingName} - {detectedDraftBanner.levelName}</strong> ({detectedDraftBanner.waypointsCount} điểm, {detectedDraftBanner.lanesCount} đường)
             </span>
             <button
+              type="button"
               onClick={() => handleRestoreDraft(detectedDraftBanner)}
               className="btn btn-primary btn-sm"
-              style={{ padding: '4px 10px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
             >
               <span>Khôi phục</span>
             </button>
             <button
+              type="button"
               onClick={() => setDetectedDraftBanner(null)}
               className="btn btn-secondary btn-sm"
-              style={{ padding: '4px 8px', fontSize: '11px' }}
             >
               Bỏ qua
             </button>
@@ -2240,45 +2210,44 @@ export const TrafficEditorView: React.FC = () => {
 
         {/* Live Coordinate Status Indicator (Bottom Left) */}
         <div
+          className="hud-panel tabular-nums"
           style={{
             position: 'absolute',
             bottom: '16px',
             left: '16px',
-            background: 'rgba(13, 18, 29, 0.85)',
-            backdropFilter: 'blur(8px)',
-            padding: '6px 12px',
-            borderRadius: '6px',
+            padding: '7px 14px',
+            borderRadius: '9px',
             fontSize: '11px',
             fontFamily: 'var(--font-mono)',
             color: 'var(--text-secondary)',
-            border: '1px solid var(--border-subtle)',
             pointerEvents: 'none',
             display: 'flex',
             gap: '14px',
             alignItems: 'center',
+            flexWrap: 'wrap',
             zIndex: 10,
           }}
         >
           <span>
             {coordSys.isPixelMode ? (
               <>
-                Cursor Pixel: <strong style={{ color: '#00F0FF' }}>X: {Math.round(mouseMetricPos.x)}px, Y: {Math.round(-mouseMetricPos.y)}px</strong>
+                Cursor Pixel: <strong style={{ color: 'var(--accent-sky)' }}>X: {Math.round(mouseMetricPos.x)}px, Y: {Math.round(-mouseMetricPos.y)}px</strong>
                 {' '}<span style={{ opacity: 0.65 }}>(~{(mouseMetricPos.x * 0.05).toFixed(1)}m, {(-mouseMetricPos.y * 0.05).toFixed(1)}m)</span>
               </>
             ) : (
               <>
-                Cursor Metric: <strong style={{ color: '#00F0FF' }}>X: {mouseMetricPos.x}m, Y: {mouseMetricPos.y}m</strong>
+                Cursor Metric: <strong style={{ color: 'var(--accent-sky)' }}>X: {mouseMetricPos.x}m, Y: {mouseMetricPos.y}m</strong>
               </>
             )}
           </span>
           <span>
-            Zoom: <strong>{Math.round(zoom * 100)}%</strong>
+            Zoom: <strong style={{ color: 'var(--text-primary)' }}>{Math.round(zoom * 100)}%</strong>
           </span>
           <span>
-            Waypoints: <strong>{workingGraph.vertices.length}</strong>
+            Waypoints: <strong style={{ color: 'var(--text-primary)' }}>{workingGraph.vertices.length}</strong>
           </span>
           <span>
-            Lanes: <strong>{workingGraph.lanes.length}</strong>
+            Lanes: <strong style={{ color: 'var(--text-primary)' }}>{workingGraph.lanes.length}</strong>
           </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span
@@ -2291,7 +2260,7 @@ export const TrafficEditorView: React.FC = () => {
                 display: 'inline-block',
               }}
             />
-            <span style={{ color: '#10B981' }}>
+            <span style={{ color: '#34D399' }}>
               {lastAutoSavedTime ? `Đã lưu nháp: ${lastAutoSavedTime}` : 'Tự động lưu nháp: Sẵn sàng'}
             </span>
           </span>
@@ -2305,30 +2274,31 @@ export const TrafficEditorView: React.FC = () => {
             right: 0,
             bottom: 0,
             width: '320px',
-            background: 'rgba(13, 18, 29, 0.95)',
-            backdropFilter: 'blur(16px)',
+            background: 'var(--bg-card)',
+            WebkitBackdropFilter: 'blur(18px)',
+            backdropFilter: 'blur(18px)',
             borderLeft: '1px solid var(--border-subtle)',
             zIndex: 15,
             display: 'flex',
             flexDirection: 'column',
             overflowY: 'auto',
-            padding: '16px',
+            padding: '18px',
             gap: '16px',
-            boxShadow: '-8px 0 24px rgba(0,0,0,0.4)',
+            boxShadow: 'var(--shadow-elevated)',
           }}
         >
           {/* Case 1: Waypoint Selected */}
           {currentSelectedVertex && selectedVertexIndex !== null && (
             <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div
                     style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '6px',
-                      background: 'rgba(0, 240, 255, 0.15)',
-                      border: '1px solid var(--accent-cyan)',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '9px',
+                      background: 'rgba(0, 240, 255, 0.14)',
+                      border: '1px solid rgba(0, 240, 255, 0.35)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -2338,14 +2308,19 @@ export const TrafficEditorView: React.FC = () => {
                     <MapPin size={16} />
                   </div>
                   <div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#FFFFFF' }}>Waypoint Properties</div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Index: #{selectedVertexIndex}</div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 700, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+                      Waypoint Properties
+                    </div>
+                    <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                      Index #{selectedVertexIndex}
+                    </div>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setSelectedVertexIndex(null)}
-                  className="btn btn-secondary"
-                  style={{ padding: '4px', borderRadius: '4px' }}
+                  className="modal-close-btn"
+                  style={{ width: '28px', height: '28px' }}
                 >
                   <X size={14} />
                 </button>
@@ -2353,11 +2328,12 @@ export const TrafficEditorView: React.FC = () => {
 
               {/* Waypoint Name */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label style={{ fontSize: '10.5px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', letterSpacing: '0.05em' }}>
                   WAYPOINT NAME / LABEL
                 </label>
                 <input
                   type="text"
+                  aria-label="Waypoint name"
                   value={currentSelectedVertex.name || ''}
                   onChange={(e) => {
                     const nextV = [...workingGraph.vertices];
@@ -2365,25 +2341,18 @@ export const TrafficEditorView: React.FC = () => {
                     commitWorkingGraph({ ...workingGraph, vertices: nextV });
                   }}
                   placeholder="e.g. charger_01, pickup_A"
-                  style={{
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '6px',
-                    padding: '8px 10px',
-                    color: '#FFFFFF',
-                    fontSize: '12px',
-                    fontFamily: 'var(--font-mono)',
-                    outline: 'none',
-                  }}
+                  className="fms-input"
+                  style={{ padding: '8px 10px', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                 />
               </div>
 
               {/* Metric Coordinates */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)' }}>X Coordinate (m)</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <label style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)' }}>X Coordinate (m)</label>
                   <input
                     type="number"
+                    aria-label="Waypoint X coordinate in meters"
                     step="0.1"
                     value={currentSelectedVertex.x}
                     onChange={(e) => {
@@ -2394,22 +2363,15 @@ export const TrafficEditorView: React.FC = () => {
                       };
                       commitWorkingGraph({ ...workingGraph, vertices: nextV });
                     }}
-                    style={{
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '6px',
-                      padding: '6px 8px',
-                      color: 'var(--accent-cyan)',
-                      fontSize: '12px',
-                      fontFamily: 'var(--font-mono)',
-                      outline: 'none',
-                    }}
+                    className="fms-input"
+                    style={{ padding: '7px 9px', color: 'var(--accent-cyan)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                   />
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Y Coordinate (m)</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <label style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)' }}>Y Coordinate (m)</label>
                   <input
                     type="number"
+                    aria-label="Waypoint Y coordinate in meters"
                     step="0.1"
                     value={currentSelectedVertex.y}
                     onChange={(e) => {
@@ -2420,24 +2382,16 @@ export const TrafficEditorView: React.FC = () => {
                       };
                       commitWorkingGraph({ ...workingGraph, vertices: nextV });
                     }}
-                    style={{
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '6px',
-                      padding: '6px 8px',
-                      color: 'var(--accent-cyan)',
-                      fontSize: '12px',
-                      fontFamily: 'var(--font-mono)',
-                      outline: 'none',
-                    }}
+                    className="fms-input"
+                    style={{ padding: '7px 9px', color: 'var(--accent-cyan)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                   />
                 </div>
               </div>
 
               {/* Waypoint Special Roles */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                  STATION & ROLE FLAGS
+                <label style={{ fontSize: '10.5px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', letterSpacing: '0.05em' }}>
+                  STATION &amp; ROLE FLAGS
                 </label>
 
                 {/* Charger */}
@@ -2446,10 +2400,10 @@ export const TrafficEditorView: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '10px',
-                    padding: '8px 10px',
-                    borderRadius: '8px',
-                    background: currentSelectedVertex.is_charger ? 'rgba(245, 158, 11, 0.12)' : 'var(--bg-surface)',
-                    border: `1px solid ${currentSelectedVertex.is_charger ? '#F59E0B' : 'var(--border-subtle)'}`,
+                    padding: '9px 11px',
+                    borderRadius: '9px',
+                    background: currentSelectedVertex.is_charger ? 'rgba(245, 158, 11, 0.12)' : 'rgba(255, 255, 255, 0.025)',
+                    border: `1px solid ${currentSelectedVertex.is_charger ? 'rgba(245, 158, 11, 0.5)' : 'var(--border-subtle)'}`,
                     cursor: 'pointer',
                   }}
                 >
@@ -2465,7 +2419,7 @@ export const TrafficEditorView: React.FC = () => {
                   />
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Zap size={14} color="#F59E0B" />
-                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#FFFFFF' }}>Charging Station</span>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#FFFFFF' }}>Charging Station</span>
                   </div>
                 </label>
 
@@ -2475,10 +2429,10 @@ export const TrafficEditorView: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '10px',
-                    padding: '8px 10px',
-                    borderRadius: '8px',
-                    background: currentSelectedVertex.is_parking_spot ? 'rgba(16, 185, 129, 0.12)' : 'var(--bg-surface)',
-                    border: `1px solid ${currentSelectedVertex.is_parking_spot ? '#10B981' : 'var(--border-subtle)'}`,
+                    padding: '9px 11px',
+                    borderRadius: '9px',
+                    background: currentSelectedVertex.is_parking_spot ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.025)',
+                    border: `1px solid ${currentSelectedVertex.is_parking_spot ? 'rgba(16, 185, 129, 0.5)' : 'var(--border-subtle)'}`,
                     cursor: 'pointer',
                   }}
                 >
@@ -2494,7 +2448,7 @@ export const TrafficEditorView: React.FC = () => {
                   />
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <ParkingSquare size={14} color="#10B981" />
-                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#FFFFFF' }}>Parking / Standby Spot</span>
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#FFFFFF' }}>Parking / Standby Spot</span>
                   </div>
                 </label>
               </div>
@@ -2502,6 +2456,7 @@ export const TrafficEditorView: React.FC = () => {
               {/* Delete Waypoint Button */}
               <div style={{ marginTop: 'auto', paddingTop: '16px' }}>
                 <button
+                  type="button"
                   onClick={() => deleteVertex(selectedVertexIndex)}
                   className="btn btn-danger"
                   style={{ width: '100%', padding: '10px', fontSize: '12px' }}
@@ -2517,14 +2472,14 @@ export const TrafficEditorView: React.FC = () => {
           {currentSelectedLane && selectedLaneIndex !== null && (
             <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div
                     style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '6px',
-                      background: 'rgba(0, 240, 255, 0.15)',
-                      border: '1px solid var(--accent-cyan)',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '9px',
+                      background: 'rgba(0, 240, 255, 0.14)',
+                      border: '1px solid rgba(0, 240, 255, 0.35)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -2534,14 +2489,19 @@ export const TrafficEditorView: React.FC = () => {
                     <Route size={16} />
                   </div>
                   <div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#FFFFFF' }}>Lane Properties</div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Index: #{selectedLaneIndex}</div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 700, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+                      Lane Properties
+                    </div>
+                    <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                      Index #{selectedLaneIndex}
+                    </div>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setSelectedLaneIndex(null)}
-                  className="btn btn-secondary"
-                  style={{ padding: '4px', borderRadius: '4px' }}
+                  className="modal-close-btn"
+                  style={{ width: '28px', height: '28px' }}
                 >
                   <X size={14} />
                 </button>
@@ -2550,9 +2510,9 @@ export const TrafficEditorView: React.FC = () => {
               {/* Endpoints */}
               <div
                 style={{
-                  background: 'var(--bg-surface)',
-                  padding: '12px',
-                  borderRadius: '8px',
+                  background: 'var(--bg-surface-elevated)',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
                   border: '1px solid var(--border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
@@ -2560,14 +2520,14 @@ export const TrafficEditorView: React.FC = () => {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>FROM (ENTRY)</div>
+                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>FROM (ENTRY)</div>
                   <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-cyan)' }}>
                     {workingGraph.vertices[currentSelectedLane.entry]?.name || `WP_${currentSelectedLane.entry}`}
                   </div>
                 </div>
                 <ArrowLeftRight size={16} color="var(--text-muted)" />
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>TO (EXIT)</div>
+                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>TO (EXIT)</div>
                   <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-cyan)' }}>
                     {workingGraph.vertices[currentSelectedLane.exit]?.name || `WP_${currentSelectedLane.exit}`}
                   </div>
@@ -2576,43 +2536,45 @@ export const TrafficEditorView: React.FC = () => {
 
               {/* Traffic Direction Controls */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label style={{ fontSize: '10.5px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', letterSpacing: '0.05em' }}>
                   TRAFFIC FLOW DIRECTION
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <button
+                    type="button"
                     onClick={() => {
                       const nextL = [...workingGraph.lanes];
                       nextL[selectedLaneIndex] = { ...currentSelectedLane, two_way: true };
                       commitWorkingGraph({ ...workingGraph, lanes: nextL });
                     }}
                     style={{
-                      padding: '8px',
-                      borderRadius: '6px',
-                      border: currentSelectedLane.two_way ? '1px solid var(--accent-cyan)' : '1px solid var(--border-subtle)',
-                      background: currentSelectedLane.two_way ? 'rgba(0, 240, 255, 0.15)' : 'var(--bg-surface)',
+                      padding: '9px',
+                      borderRadius: '8px',
+                      border: currentSelectedLane.two_way ? '1px solid rgba(0, 240, 255, 0.55)' : '1px solid var(--border-subtle)',
+                      background: currentSelectedLane.two_way ? 'rgba(0, 240, 255, 0.14)' : 'rgba(255, 255, 255, 0.025)',
                       color: currentSelectedLane.two_way ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                      fontSize: '11px',
-                      fontWeight: 600,
+                      fontSize: '11.5px',
+                      fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
                     ⇄ Two-Way
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       const nextL = [...workingGraph.lanes];
                       nextL[selectedLaneIndex] = { ...currentSelectedLane, two_way: false };
                       commitWorkingGraph({ ...workingGraph, lanes: nextL });
                     }}
                     style={{
-                      padding: '8px',
-                      borderRadius: '6px',
-                      border: !currentSelectedLane.two_way ? '1px solid var(--accent-cyan)' : '1px solid var(--border-subtle)',
-                      background: !currentSelectedLane.two_way ? 'rgba(0, 240, 255, 0.15)' : 'var(--bg-surface)',
+                      padding: '9px',
+                      borderRadius: '8px',
+                      border: !currentSelectedLane.two_way ? '1px solid rgba(0, 240, 255, 0.55)' : '1px solid var(--border-subtle)',
+                      background: !currentSelectedLane.two_way ? 'rgba(0, 240, 255, 0.14)' : 'rgba(255, 255, 255, 0.025)',
                       color: !currentSelectedLane.two_way ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-                      fontSize: '11px',
-                      fontWeight: 600,
+                      fontSize: '11.5px',
+                      fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
@@ -2623,10 +2585,11 @@ export const TrafficEditorView: React.FC = () => {
 
               {/* Lane Closure Status */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label style={{ fontSize: '10.5px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', letterSpacing: '0.05em' }}>
                   OPERATIONAL DISPATCH STATUS
                 </label>
                 <button
+                  type="button"
                   onClick={() => toggleLaneClosure(selectedLaneIndex)}
                   style={{
                     display: 'flex',
@@ -2634,27 +2597,28 @@ export const TrafficEditorView: React.FC = () => {
                     justifyContent: 'center',
                     gap: '8px',
                     padding: '10px',
-                    borderRadius: '8px',
-                    border: currentSelectedLane.is_closed ? '1px solid #EF4444' : '1px solid #10B981',
-                    background: currentSelectedLane.is_closed ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                    color: currentSelectedLane.is_closed ? '#F87171' : '#34D399',
+                    borderRadius: '9px',
+                    border: currentSelectedLane.is_closed ? '1px solid rgba(239, 68, 68, 0.5)' : '1px solid rgba(16, 185, 129, 0.5)',
+                    background: currentSelectedLane.is_closed ? 'rgba(239, 68, 68, 0.14)' : 'rgba(16, 185, 129, 0.14)',
+                    color: currentSelectedLane.is_closed ? '#FCA5A5' : '#34D399',
                     fontSize: '12px',
-                    fontWeight: 600,
+                    fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
-                  <ShieldAlert size={16} />
+                  <ShieldAlert size={15} />
                   {currentSelectedLane.is_closed ? 'LANE IS CLOSED (Blocked)' : 'LANE IS OPEN (Active)'}
                 </button>
               </div>
 
               {/* Speed Limit */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                <label style={{ fontSize: '10.5px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', letterSpacing: '0.05em' }}>
                   SPEED LIMIT (m/s)
                 </label>
                 <input
                   type="number"
+                  aria-label="Lane speed limit in meters per second"
                   step="0.1"
                   min="0.1"
                   max="3.0"
@@ -2667,22 +2631,15 @@ export const TrafficEditorView: React.FC = () => {
                     };
                     commitWorkingGraph({ ...workingGraph, lanes: nextL });
                   }}
-                  style={{
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '6px',
-                    padding: '8px 10px',
-                    color: '#FFFFFF',
-                    fontSize: '12px',
-                    fontFamily: 'var(--font-mono)',
-                    outline: 'none',
-                  }}
+                  className="fms-input"
+                  style={{ padding: '8px 10px', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                 />
               </div>
 
               {/* Delete Lane Button */}
               <div style={{ marginTop: 'auto', paddingTop: '16px' }}>
                 <button
+                  type="button"
                   onClick={() => deleteLane(selectedLaneIndex)}
                   className="btn btn-danger"
                   style={{ width: '100%', padding: '10px', fontSize: '12px' }}
@@ -2698,54 +2655,57 @@ export const TrafficEditorView: React.FC = () => {
           {!currentSelectedVertex && !currentSelectedLane && (
             <>
               <div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>Traffic Overview</div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}>
+                  Traffic Overview
+                </div>
+                <div style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginTop: '2px' }}>
                   Level {selectedFloor} • Graph #{selectedGraphIndex}
                 </div>
               </div>
 
               {/* Stats Grid */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>TOTAL WAYPOINTS</div>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ background: 'var(--bg-surface-elevated)', padding: '11px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>TOTAL WAYPOINTS</div>
+                  <div className="tabular-nums" style={{ fontSize: '21px', fontWeight: 700, color: 'var(--accent-cyan)', fontFamily: 'var(--font-display)', marginTop: '3px' }}>
                     {workingGraph.vertices.length}
                   </div>
                 </div>
-                <div style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>TOTAL LANES</div>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--accent-emerald)', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ background: 'var(--bg-surface-elevated)', padding: '11px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>TOTAL LANES</div>
+                  <div className="tabular-nums" style={{ fontSize: '21px', fontWeight: 700, color: 'var(--accent-emerald)', fontFamily: 'var(--font-display)', marginTop: '3px' }}>
                     {workingGraph.lanes.length}
                   </div>
                 </div>
-                <div style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>CHARGING DOCKS</div>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: '#F59E0B', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ background: 'var(--bg-surface-elevated)', padding: '11px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>CHARGING DOCKS</div>
+                  <div className="tabular-nums" style={{ fontSize: '21px', fontWeight: 700, color: '#F59E0B', fontFamily: 'var(--font-display)', marginTop: '3px' }}>
                     {workingGraph.vertices.filter((v) => v.is_charger).length}
                   </div>
                 </div>
-                <div style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>CLOSED LANES</div>
-                  <div style={{ fontSize: '20px', fontWeight: 700, color: '#EF4444', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ background: 'var(--bg-surface-elevated)', padding: '11px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>CLOSED LANES</div>
+                  <div className="tabular-nums" style={{ fontSize: '21px', fontWeight: 700, color: '#EF4444', fontFamily: 'var(--font-display)', marginTop: '3px' }}>
                     {workingGraph.lanes.filter((l) => l.is_closed).length}
                   </div>
                 </div>
               </div>
 
               {/* Reset to Default */}
-              <div style={{ background: 'var(--bg-surface)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              <div style={{ background: 'var(--bg-surface-elevated)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: '10.5px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)', marginBottom: '8px', letterSpacing: '0.05em' }}>
                   RESET MAP CONFIG
                 </div>
                 <button
+                  type="button"
                   onClick={() => {
                     if (window.confirm('Reset this map to default original configuration? Any unsaved custom edits will be reverted.')) {
                       resetBuildingMap();
                       showToast('Map reset to initial blueprint');
                     }
                   }}
-                  className="btn btn-secondary"
-                  style={{ width: '100%', padding: '8px', fontSize: '11px', color: 'var(--text-muted)' }}
+                  className="btn btn-secondary btn-sm"
+                  style={{ width: '100%', fontSize: '11.5px', color: 'var(--text-secondary)' }}
                 >
                   <RotateCcw size={12} />
                   Restore Default Building Graph
@@ -2753,31 +2713,31 @@ export const TrafficEditorView: React.FC = () => {
               </div>
 
               {/* Keyboard Shortcuts Cheatsheet */}
-              <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase' }}>
+              <div style={{ marginTop: 'auto', paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: '10.5px', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                   Shortcuts
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: 'var(--text-secondary)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Select / Move tool:</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface)', padding: '2px 6px', borderRadius: '4px' }}>V</kbd>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Select / Move tool</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', padding: '2px 7px', borderRadius: '5px', color: 'var(--text-primary)', fontSize: '10.5px' }}>V</kbd>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Add Waypoint:</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface)', padding: '2px 6px', borderRadius: '4px' }}>W</kbd>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Add Waypoint</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', padding: '2px 7px', borderRadius: '5px', color: 'var(--text-primary)', fontSize: '10.5px' }}>W</kbd>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Add Lane:</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface)', padding: '2px 6px', borderRadius: '4px' }}>L</kbd>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Add Lane</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', padding: '2px 7px', borderRadius: '5px', color: 'var(--text-primary)', fontSize: '10.5px' }}>L</kbd>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Toggle Direction:</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface)', padding: '2px 6px', borderRadius: '4px' }}>D</kbd>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Toggle Direction</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', padding: '2px 7px', borderRadius: '5px', color: 'var(--text-primary)', fontSize: '10.5px' }}>D</kbd>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Lane Closure:</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface)', padding: '2px 6px', borderRadius: '4px' }}>C</kbd>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Lane Closure</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', padding: '2px 7px', borderRadius: '5px', color: 'var(--text-primary)', fontSize: '10.5px' }}>C</kbd>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Delete Selected:</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface)', padding: '2px 6px', borderRadius: '4px' }}>Del</kbd>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Delete Selected</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', padding: '2px 7px', borderRadius: '5px', color: 'var(--text-primary)', fontSize: '10.5px' }}>Del</kbd>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Save Changes:</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface)', padding: '2px 6px', borderRadius: '4px' }}>Ctrl+S</kbd>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Save Changes</span> <kbd style={{ fontFamily: 'var(--font-mono)', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-subtle)', padding: '2px 7px', borderRadius: '5px', color: 'var(--text-primary)', fontSize: '10.5px' }}>Ctrl+S</kbd>
                   </div>
                 </div>
               </div>
@@ -2789,16 +2749,16 @@ export const TrafficEditorView: React.FC = () => {
       {/* FLOATING TOAST NOTIFICATION */}
       {toastMessage && (
         <div
+          className="hud-panel"
           style={{
             position: 'absolute',
             bottom: '24px',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(13, 18, 29, 0.95)',
-            border: '1px solid var(--accent-cyan)',
-            boxShadow: '0 8px 32px rgba(0, 240, 255, 0.3)',
-            padding: '10px 24px',
-            borderRadius: '24px',
+            borderColor: 'rgba(0, 240, 255, 0.55)',
+            boxShadow: '0 10px 36px rgba(0, 240, 255, 0.25)',
+            padding: '10px 22px',
+            borderRadius: '999px',
             color: '#FFFFFF',
             fontSize: '13px',
             fontWeight: 600,
@@ -2815,87 +2775,60 @@ export const TrafficEditorView: React.FC = () => {
 
       {/* EXPORT MODAL */}
       {showExportModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
-            zIndex: 100,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-          }}
-        >
+        <div className="modal-overlay" style={{ zIndex: 100 }}>
           <div
+            className="modal-card"
             style={{
-              width: '560px',
-              maxHeight: '85vh',
-              background: 'var(--bg-secondary)',
+              maxWidth: '580px',
               border: '1px solid var(--border-glow)',
-              borderRadius: '12px',
-              display: 'flex',
-              flexDirection: 'column',
-              boxShadow: 'var(--shadow-card)',
-              overflow: 'hidden',
             }}
           >
-            <div
-              style={{
-                padding: '16px 20px',
-                borderBottom: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <div style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF' }}>
+            <div className="modal-header">
+              <div style={{ fontSize: '15px', fontWeight: 700, fontFamily: 'var(--font-display)', color: '#FFFFFF' }}>
                 Export Open-RMF Traffic Graph
               </div>
               <button
+                type="button"
                 onClick={() => setShowExportModal(false)}
-                className="btn btn-secondary"
-                style={{ padding: '6px' }}
+                className="modal-close-btn"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '8px' }}>
                 <button
+                  type="button"
                   onClick={() => setExportFormat('building-yaml')}
-                  className={`btn ${exportFormat === 'building-yaml' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ padding: '8px 10px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                  className={`btn btn-sm ${exportFormat === 'building-yaml' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ whiteSpace: 'nowrap' }}
                   title="Full standard Open-RMF file (with coordinate_system, drawing, [type, value] encoding)"
                 >
                   ★ Open-RMF .building.yaml
                 </button>
                 <button
+                  type="button"
                   onClick={() => setExportFormat('nav-yaml')}
-                  className={`btn ${exportFormat === 'nav-yaml' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ padding: '8px 10px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                  className={`btn btn-sm ${exportFormat === 'nav-yaml' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ whiteSpace: 'nowrap' }}
                 >
                   NavGraph Snippet
                 </button>
                 <button
+                  type="button"
                   onClick={() => setExportFormat('json')}
-                  className={`btn ${exportFormat === 'json' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ padding: '8px 10px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                  className={`btn btn-sm ${exportFormat === 'json' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ whiteSpace: 'nowrap' }}
                 >
                   FMS JSON
                 </button>
               </div>
 
-              {/* {exportFormat === 'building-yaml' && (
-                <div style={{ fontSize: '11px', color: '#10B981', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>✓ 100% chuẩn Open-RMF traffic_editor (sử dụng parameter encoding `[type_id, value]`)</span>
-                </div>
-              )} */}
-
               <textarea
                 readOnly
+                aria-label="Exported YAML content"
+                className="fms-textarea"
                 value={
                   exportFormat === 'building-yaml'
                     ? exportStandardBuildingYaml(buildingMap, selectedFloor, workingGraph, selectedGraphIndex)
@@ -2904,31 +2837,27 @@ export const TrafficEditorView: React.FC = () => {
                       : JSON.stringify(workingGraph, null, 2)
                 }
                 style={{
-                  width: '100%',
                   height: '320px',
-                  background: 'var(--bg-primary)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: '8px',
                   color: 'var(--accent-cyan)',
                   fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
-                  padding: '12px',
+                  fontSize: '11.5px',
                   resize: 'none',
-                  outline: 'none',
                 }}
               />
             </div>
 
             <div
               style={{
-                padding: '12px 20px',
+                padding: '14px 22px',
                 borderTop: '1px solid var(--border-subtle)',
+                background: 'var(--bg-surface-elevated)',
                 display: 'flex',
                 justifyContent: 'flex-end',
                 gap: '8px',
               }}
             >
               <button
+                type="button"
                 onClick={() => {
                   const content =
                     exportFormat === 'building-yaml'
@@ -2939,12 +2868,13 @@ export const TrafficEditorView: React.FC = () => {
                   navigator.clipboard.writeText(content);
                   showToast('Copied content to clipboard!');
                 }}
-                className="btn btn-secondary"
+                className="btn btn-secondary btn-sm"
               >
                 <Copy size={14} />
                 Copy
               </button>
               <button
+                type="button"
                 onClick={() => {
                   const content =
                     exportFormat === 'building-yaml'
@@ -2961,7 +2891,7 @@ export const TrafficEditorView: React.FC = () => {
                   triggerFileDownload(content, filename);
                   showToast(`Downloaded ${filename}`);
                 }}
-                className="btn btn-primary"
+                className="btn btn-primary btn-sm"
               >
                 <Download size={14} />
                 Download File
@@ -2973,57 +2903,33 @@ export const TrafficEditorView: React.FC = () => {
 
       {/* IMPORT MODAL */}
       {showImportModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
-            zIndex: 100,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-          }}
-        >
+        <div className="modal-overlay" style={{ zIndex: 100 }}>
           <div
+            className="modal-card"
             style={{
-              width: '600px',
+              maxWidth: '610px',
               maxHeight: '90vh',
-              background: 'var(--bg-secondary)',
               border: '1px solid var(--border-glow)',
-              borderRadius: '14px',
-              display: 'flex',
-              flexDirection: 'column',
-              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.6), 0 0 30px rgba(0, 240, 255, 0.15)',
-              overflow: 'hidden',
             }}
           >
             {/* Header */}
-            <div
-              style={{
-                padding: '16px 20px',
-                borderBottom: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Upload size={18} color="var(--accent-cyan)" />
-                <div style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF' }}>
-                  Import 2D Map & Traffic Graph
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div className="section-icon" style={{ width: '32px', height: '32px' }}>
+                  <Upload size={16} />
+                </div>
+                <div style={{ fontSize: '15px', fontWeight: 700, fontFamily: 'var(--font-display)', color: '#FFFFFF' }}>
+                  Import 2D Map &amp; Traffic Graph
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setShowImportModal(false);
                   setSelectedImageFile(null);
                   setImagePreviewUrl(null);
                 }}
-                className="btn btn-secondary"
-                style={{ padding: '6px' }}
+                className="modal-close-btn"
               >
                 <X size={16} />
               </button>
@@ -3040,6 +2946,7 @@ export const TrafficEditorView: React.FC = () => {
               }}
             >
               <button
+                type="button"
                 onClick={() => setImportTab('image')}
                 style={{
                   display: 'flex',
@@ -3060,6 +2967,7 @@ export const TrafficEditorView: React.FC = () => {
                 2D Map Image (Upload)
               </button>
               <button
+                type="button"
                 onClick={() => setImportTab('zip')}
                 style={{
                   display: 'flex',
@@ -3080,6 +2988,7 @@ export const TrafficEditorView: React.FC = () => {
                 Map Package (.zip)
               </button>
               <button
+                type="button"
                 onClick={() => setImportTab('yaml')}
                 style={{
                   display: 'flex',
@@ -3297,6 +3206,7 @@ export const TrafficEditorView: React.FC = () => {
                     >
                       <input
                         type="file"
+                        aria-label="Upload floorplan image file"
                         accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp"
                         style={{ display: 'none' }}
                         onChange={(e) => {
@@ -3382,6 +3292,7 @@ export const TrafficEditorView: React.FC = () => {
                             {(selectedImageFile.size / 1024).toFixed(1)} KB
                           </div>
                           <button
+                            type="button"
                             onClick={() => {
                               setSelectedImageFile(null);
                               setImagePreviewUrl(null);
@@ -3404,6 +3315,7 @@ export const TrafficEditorView: React.FC = () => {
                             </label>
                             <input
                               type="text"
+                              aria-label="New building name"
                               value={importBuildingName}
                               onChange={(e) => setImportBuildingName(e.target.value)}
                               placeholder="e.g. warehouse_vntt"
@@ -3425,6 +3337,7 @@ export const TrafficEditorView: React.FC = () => {
                             </label>
                             <input
                               type="text"
+                              aria-label="Level or floor name"
                               value={importFloorName}
                               onChange={(e) => setImportFloorName(e.target.value)}
                               placeholder="e.g. L1"
@@ -3450,6 +3363,7 @@ export const TrafficEditorView: React.FC = () => {
                           </label>
                           <input
                             type="text"
+                            aria-label="New level name"
                             value={importFloorName}
                             onChange={(e) => setImportFloorName(e.target.value)}
                             placeholder={`e.g. L${buildingMap.levels.length + 1}`}
@@ -3495,6 +3409,7 @@ export const TrafficEditorView: React.FC = () => {
                   >
                     <input
                       type="file"
+                      aria-label="Upload RMF building map zip archive"
                       accept=".zip"
                       style={{ display: 'none' }}
                       onChange={(e) => {
@@ -3537,6 +3452,7 @@ export const TrafficEditorView: React.FC = () => {
                     Paste your Open-RMF `.building.yaml` snippet or JSON NavGraph definition:
                   </div>
                   <textarea
+                    aria-label="Paste YAML or JSON map content"
                     value={importText}
                     onChange={(e) => setImportText(e.target.value)}
                     placeholder="Paste YAML or JSON here..."
@@ -3570,6 +3486,7 @@ export const TrafficEditorView: React.FC = () => {
               }}
             >
               <button
+                type="button"
                 onClick={() => {
                   setShowImportModal(false);
                   setSelectedImageFile(null);
@@ -3582,6 +3499,7 @@ export const TrafficEditorView: React.FC = () => {
 
               {importTab === 'image' && (
                 <button
+                  type="button"
                   disabled={!selectedImageFile}
                   onClick={() => {
                     if (selectedImageFile) {
@@ -3598,6 +3516,7 @@ export const TrafficEditorView: React.FC = () => {
 
               {importTab === 'zip' && (
                 <button
+                  type="button"
                   disabled={!selectedZipFile || isUnzipping}
                   onClick={() => {
                     if (selectedZipFile) {
@@ -3623,6 +3542,7 @@ export const TrafficEditorView: React.FC = () => {
 
               {importTab === 'yaml' && (
                 <button
+                  type="button"
                   onClick={() => {
                     if (!importText.trim()) return;
                     const parsed = parseNavGraphContent(importText);
@@ -3652,47 +3572,23 @@ export const TrafficEditorView: React.FC = () => {
 
       {/* DRAFTS MANAGER MODAL (IndexedDB Local Storage) */}
       {showDraftsModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
-            zIndex: 105,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-          }}
-        >
+        <div className="modal-overlay" style={{ zIndex: 105 }}>
           <div
+            className="modal-card"
             style={{
-              width: '640px',
+              maxWidth: '640px',
               maxHeight: '85vh',
-              background: 'var(--bg-secondary)',
               border: '1px solid var(--border-glow)',
-              borderRadius: '14px',
-              display: 'flex',
-              flexDirection: 'column',
-              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.6), 0 0 30px rgba(0, 240, 255, 0.15)',
-              overflow: 'hidden',
             }}
           >
             {/* Header */}
-            <div
-              style={{
-                padding: '16px 20px',
-                borderBottom: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'linear-gradient(180deg, rgba(0, 240, 255, 0.05) 0%, transparent 100%)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Database size={18} color="var(--accent-cyan)" />
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div className="section-icon" style={{ width: '34px', height: '34px' }}>
+                  <Database size={17} />
+                </div>
                 <div>
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF' }}>
+                  <div style={{ fontSize: '15px', fontWeight: 700, fontFamily: 'var(--font-display)', color: '#FFFFFF' }}>
                     Quản lý Bản nháp Cục bộ (IndexedDB Local Drafts)
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
@@ -3701,9 +3597,9 @@ export const TrafficEditorView: React.FC = () => {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowDraftsModal(false)}
-                className="btn btn-secondary"
-                style={{ padding: '6px' }}
+                className="modal-close-btn"
               >
                 <X size={16} />
               </button>
@@ -3871,6 +3767,7 @@ export const TrafficEditorView: React.FC = () => {
                       {/* Right: Actions */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                         <button
+                          type="button"
                           onClick={() => handleRestoreDraft(draft)}
                           className="btn btn-primary btn-sm"
                           style={{ padding: '6px 12px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}
@@ -3879,6 +3776,7 @@ export const TrafficEditorView: React.FC = () => {
                           Mở bản nháp
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteDraft(draft.id)}
                           className="btn btn-secondary btn-sm"
                           title="Xóa bản nháp này"
@@ -3906,6 +3804,7 @@ export const TrafficEditorView: React.FC = () => {
             >
               {draftsList.length > 0 ? (
                 <button
+                  type="button"
                   onClick={handleClearAllDrafts}
                   className="btn btn-secondary btn-sm"
                   style={{ color: '#EF4444', fontSize: '11px' }}
@@ -3917,6 +3816,7 @@ export const TrafficEditorView: React.FC = () => {
                 <div />
               )}
               <button
+                type="button"
                 onClick={() => setShowDraftsModal(false)}
                 className="btn btn-secondary"
                 style={{ fontSize: '12px' }}
@@ -3930,41 +3830,20 @@ export const TrafficEditorView: React.FC = () => {
 
       {/* SAVE & DEPLOY SUCCESS MODAL */}
       {showSaveSuccessModal && deployedMapSummary && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.8)',
-            backdropFilter: 'blur(10px)',
-            zIndex: 110,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-          }}
-        >
+        <div className="modal-overlay" style={{ zIndex: 110 }}>
           <div
+            className="modal-card"
             style={{
-              width: '560px',
-              background: 'var(--bg-secondary)',
-              border: '1px solid rgba(0, 240, 255, 0.5)',
-              borderRadius: '16px',
-              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(0, 240, 255, 0.25)',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-              animation: 'fadeIn 0.2s ease-out',
+              maxWidth: '560px',
+              border: '1px solid rgba(0, 240, 255, 0.45)',
             }}
           >
             {/* Header Banner */}
             <div
+              className="modal-header"
               style={{
-                padding: '24px 24px 16px',
-                background: 'linear-gradient(180deg, rgba(16, 185, 129, 0.15) 0%, transparent 100%)',
-                borderBottom: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '14px',
+                background: 'linear-gradient(180deg, rgba(16, 185, 129, 0.14) 0%, transparent 100%)',
+                padding: '20px 24px 16px',
               }}
             >
               <div
@@ -3972,29 +3851,29 @@ export const TrafficEditorView: React.FC = () => {
                   width: '44px',
                   height: '44px',
                   borderRadius: '12px',
-                  background: 'rgba(16, 185, 129, 0.2)',
-                  border: '1px solid #10B981',
+                  background: 'rgba(16, 185, 129, 0.18)',
+                  border: '1px solid rgba(16, 185, 129, 0.45)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#10B981',
+                  color: '#34D399',
                   flexShrink: 0,
                 }}
               >
                 <CheckCircle2 size={24} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '16px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.3px' }}>
-                  Map Saved & Deployed to Open-RMF!
+                <div style={{ fontSize: '16px', fontWeight: 700, fontFamily: 'var(--font-display)', color: '#FFFFFF' }}>
+                  Map Saved &amp; Deployed to Open-RMF!
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                   ZIP package uploaded and live building map synchronized successfully.
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowSaveSuccessModal(false)}
-                className="btn btn-secondary"
-                style={{ padding: '6px' }}
+                className="modal-close-btn"
               >
                 <X size={16} />
               </button>
@@ -4039,11 +3918,11 @@ export const TrafficEditorView: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
-                  <span style={{ color: '#00F0FF' }}>✓</span>
+                  <span style={{ color: 'var(--accent-sky)' }}>✓</span>
                   <span style={{ color: 'var(--text-secondary)' }}>
                     <strong style={{ color: '#FFFFFF' }}>Digital Twin Map:</strong> Updated and ready for inspection
                   </span>
-                  <span style={{ marginLeft: 'auto', fontSize: '11px', color: '#00F0FF', fontFamily: 'var(--font-mono)' }}>
+                  <span style={{ marginLeft: 'auto', fontSize: '11px', color: 'var(--accent-sky)', fontFamily: 'var(--font-mono)' }}>
                     Ready
                   </span>
                 </div>
@@ -4085,6 +3964,7 @@ export const TrafficEditorView: React.FC = () => {
             >
               {lastSavedZipBlob ? (
                 <button
+                  type="button"
                   onClick={() => {
                     triggerBlobDownload(lastSavedZipBlob, lastSavedZipFilename || 'building_map.zip');
                     showToast(`Downloaded ${lastSavedZipFilename}`);
@@ -4101,6 +3981,7 @@ export const TrafficEditorView: React.FC = () => {
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <button
+                  type="button"
                   onClick={() => setShowSaveSuccessModal(false)}
                   className="btn btn-secondary"
                   style={{ fontSize: '12px' }}
@@ -4108,6 +3989,7 @@ export const TrafficEditorView: React.FC = () => {
                   Keep Editing
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setShowSaveSuccessModal(false);
                     setActiveTab('map');

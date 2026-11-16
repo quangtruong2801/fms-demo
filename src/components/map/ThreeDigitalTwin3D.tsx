@@ -1,19 +1,15 @@
-import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import { useRef, useEffect, useState, useCallback, useMemo, type ChangeEvent, type FC, type MouseEvent } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   Box,
-  Eye,
   Camera,
   Layers,
   RotateCcw,
   Navigation,
   Upload,
-  Sparkles,
-  HelpCircle,
   Sliders,
-  Check,
 } from 'lucide-react';
 import { useFms } from '../../context/FmsContext';
 import { RobotState } from '../../types/rmf';
@@ -26,7 +22,7 @@ interface ThreeDigitalTwin3DProps {
   onSelectRobot?: (robot: RobotState | null) => void;
 }
 
-export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelectRobot }) => {
+export const ThreeDigitalTwin3D: FC<ThreeDigitalTwin3DProps> = ({ onSelectRobot }) => {
   const {
     buildingMap,
     fleets,
@@ -149,7 +145,6 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
     [buildingMap, currentLevel, floorplanImg],
   );
 
-  const isMetric = coordSys.hasImage || !coordSys.isPixelMode;
   const mapToThreePos = coordSys.toThreePos;
   const originOffset = useMemo(
     () => ({
@@ -164,7 +159,7 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
   );
 
   // Create text sprite helper for 3D holographic labels
-  const createTextSprite = (text: string, color: string = '#00F0FF', bgColor: string = 'rgba(7, 9, 14, 0.85)'): THREE.Sprite => {
+  const createTextSprite = (text: string, color: string = '#38BDF8', bgColor: string = 'rgba(7, 9, 14, 0.85)'): THREE.Sprite => {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
@@ -201,8 +196,8 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
     const isCleaner = nameLower.includes('cleaner');
     const isDelivery = nameLower.includes('delivery');
 
-    const accentColorHex = isCleaner ? 0x10B981 : isDelivery ? 0xF59E0B : 0x00F0FF;
-    const accentColorStr = isCleaner ? '#10B981' : isDelivery ? '#F59E0B' : '#00F0FF';
+    const accentColorHex = isCleaner ? 0x10B981 : isDelivery ? 0xF59E0B : 0x38BDF8;
+    const accentColorStr = isCleaner ? '#10B981' : isDelivery ? '#F59E0B' : '#38BDF8';
 
     // 1. Main Chassis (Matte Carbon / Dark Metal)
     const chassisWidth = isDelivery ? 0.85 : isCleaner ? 0.78 : 0.7;
@@ -364,11 +359,11 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
     floor.receiveShadow = true;
     group.add(floor);
 
-    // Neon Cyber Grid
-    const grid = new THREE.GridHelper(groundSize, Math.round(groundSize / 2), 0x00F0FF, 0x1E293B);
+    // Spatial Reference Grid
+    const grid = new THREE.GridHelper(groundSize, Math.round(groundSize / 2), 0x334155, 0x1E293B);
     grid.position.y = 0;
     const gridMat = grid.material as THREE.LineBasicMaterial;
-    gridMat.opacity = 0.22;
+    gridMat.opacity = 0.35;
     gridMat.transparent = true;
     group.add(grid);
 
@@ -439,7 +434,7 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
 
     // --- 3. Navigation Graph: Lanes & Waypoints (All Fleets) ---
     if (currentLevel.nav_graphs && currentLevel.nav_graphs.length > 0) {
-      const graphColors = [0x00F0FF, 0x10B981, 0xF59E0B, 0xA855F7, 0x38BDF8];
+      const graphColors = [0x38BDF8, 0x10B981, 0xF59E0B, 0x8B5CF6, 0x0EA5E9];
 
       currentLevel.nav_graphs.forEach((graph, gIdx) => {
         const themeColor = graphColors[gIdx % graphColors.length];
@@ -519,7 +514,7 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
       const fridgeMat = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.2, metalness: 0.6 });
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x785338, roughness: 0.6 });
       const screenMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, metalness: 0.5 });
-      const dispenserMat = new THREE.MeshStandardMaterial({ color: 0x0284C7, emissive: 0x00F0FF, emissiveIntensity: 0.4 });
+      const dispenserMat = new THREE.MeshStandardMaterial({ color: 0x0284C7, emissive: 0x0284C7, emissiveIntensity: 0.15 });
       const pineMat = new THREE.MeshStandardMaterial({ color: 0x15803D, roughness: 0.8 });
       const personSkinMat = new THREE.MeshStandardMaterial({ color: 0x38BDF8, roughness: 0.4 });
 
@@ -969,9 +964,9 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
     dirLight.shadow.camera.bottom = -180;
     scene.add(dirLight);
 
-    const blueRimLight = new THREE.DirectionalLight(0x00F0FF, 0.7);
-    blueRimLight.position.set(-60, 40, -60);
-    scene.add(blueRimLight);
+    const coolRimLight = new THREE.DirectionalLight(0x94A3B8, 0.35);
+    coolRimLight.position.set(-60, 40, -60);
+    scene.add(coolRimLight);
 
     // Add Groups to Scene
     scene.add(mapGroupRef.current);
@@ -1118,8 +1113,8 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
             ledMat.color.setHex(0xF59E0B); // Amber
             ledMat.emissive.setHex(0xF59E0B);
           } else {
-            ledMat.color.setHex(0x00F0FF); // Cyan
-            ledMat.emissive.setHex(0x00F0FF);
+            ledMat.color.setHex(0x38BDF8); // Sky blue
+            ledMat.emissive.setHex(0x38BDF8);
           }
         }
       }
@@ -1135,7 +1130,7 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
   }, [fleets, selectedFloor, mapToThreePos, selectedRobot]);
 
   // Raycasting for clicking on robots in 3D
-  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleCanvasClick = (e: MouseEvent<HTMLDivElement>) => {
     if (!mountRef.current || !cameraRef.current || !sceneRef.current) return;
     const rect = mountRef.current.getBoundingClientRect();
     const mouse = new THREE.Vector2(
@@ -1196,7 +1191,7 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
   };
 
   // Load Custom Demo 3D Model (.gltf / .glb)
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -1262,6 +1257,7 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
 
       {/* Top Left HUD: Floor & Telemetry info */}
       <div
+        className="hud-panel"
         style={{
           position: 'absolute',
           top: '16px',
@@ -1269,23 +1265,41 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          background: 'rgba(10, 14, 22, 0.88)',
-          backdropFilter: 'blur(12px)',
-          padding: '6px 12px',
-          borderRadius: '10px',
-          border: '1px solid var(--border-subtle)',
+          padding: '5px 10px',
           zIndex: 10,
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)',
+          flexWrap: 'wrap',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Box size={16} color="var(--accent-cyan)" />
-          <span style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF', letterSpacing: '0.5px' }}>
-            DIGITAL TWIN 3D (THREE.JS / WEBGL)
+        <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+          <div
+            style={{
+              width: '24px',
+              height: '24px',
+              borderRadius: '6px',
+              background: 'rgba(0, 240, 255, 0.12)',
+              border: '1px solid rgba(0, 240, 255, 0.28)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--accent-cyan)',
+            }}
+          >
+            <Box size={14} />
+          </div>
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 700,
+              fontFamily: 'var(--font-mono)',
+              color: '#FFFFFF',
+              letterSpacing: '0.06em',
+            }}
+          >
+            3D TWIN
           </span>
         </div>
 
-        <div style={{ width: '1px', height: '14px', background: 'var(--border-subtle)' }} />
+        <div style={{ width: '1px', height: '16px', background: 'var(--border-subtle)' }} />
 
         {/* Floor Level Selector */}
         <div style={{ display: 'flex', gap: '4px' }}>
@@ -1294,21 +1308,13 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
             return (
               <button
                 key={lvl.name}
+                type="button"
                 onClick={() => {
                   setSelectedFloor(lvl.name);
                   setFollowingRobotName(null);
                 }}
-                style={{
-                  padding: '3px 10px',
-                  borderRadius: '6px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  border: 'none',
-                  cursor: 'pointer',
-                  background: isActive ? 'var(--accent-cyan)' : 'transparent',
-                  color: isActive ? '#07090E' : 'var(--text-secondary)',
-                  transition: 'all 0.2s',
-                }}
+                className={`pill-tab ${isActive ? 'active' : ''}`}
+                style={{ padding: '4px 10px', fontSize: '11.5px' }}
               >
                 {lvl.name}
               </button>
@@ -1316,9 +1322,21 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
           })}
         </div>
 
-        <div style={{ width: '1px', height: '14px', background: 'var(--border-subtle)' }} />
+        <div style={{ width: '1px', height: '16px', background: 'var(--border-subtle)' }} />
 
-        <span style={{ fontSize: '11px', color: 'var(--accent-emerald)', fontFamily: 'var(--font-mono)' }}>
+        <span
+          className="tabular-nums"
+          style={{
+            padding: '2px 8px',
+            borderRadius: '999px',
+            background: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.25)',
+            fontSize: '11px',
+            fontWeight: 700,
+            color: '#34D399',
+            fontFamily: 'var(--font-mono)',
+          }}
+        >
           {fps} FPS
         </span>
       </div>
@@ -1326,36 +1344,39 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
       {/* Top Center: Lock/Follow indicator */}
       {followingRobotName && (
         <div
+          className="hud-panel"
           style={{
             position: 'absolute',
             top: '16px',
             left: '50%',
             transform: 'translateX(-50%)',
-            background: 'rgba(0, 240, 255, 0.15)',
-            border: '1px solid var(--accent-cyan)',
-            backdropFilter: 'blur(8px)',
+            background: 'rgba(0, 240, 255, 0.14)',
+            borderColor: 'rgba(0, 240, 255, 0.45)',
             padding: '6px 14px',
-            borderRadius: '20px',
+            borderRadius: '999px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
             fontSize: '12px',
             fontWeight: 600,
-            color: 'var(--accent-cyan)',
+            color: '#67E8F9',
             zIndex: 10,
           }}
         >
-          <Navigation size={14} />
+          <Navigation size={13} />
           <span>Tracking: {followingRobotName}</span>
           <button
+            type="button"
             onClick={() => setFollowingRobotName(null)}
             style={{
-              background: 'transparent',
-              border: 'none',
+              background: 'rgba(255, 255, 255, 0.12)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+              borderRadius: '999px',
+              padding: '2px 9px',
               color: '#FFFFFF',
               cursor: 'pointer',
               fontSize: '11px',
-              textDecoration: 'underline',
+              fontWeight: 600,
               marginLeft: '4px',
             }}
           >
@@ -1378,57 +1399,56 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
       >
         {/* Camera Views Preset */}
         <div
+          className="hud-panel"
           style={{
             display: 'flex',
             flexDirection: 'column',
-            background: 'rgba(10, 14, 22, 0.88)',
-            backdropFilter: 'blur(12px)',
-            borderRadius: '10px',
-            border: '1px solid var(--border-subtle)',
             overflow: 'hidden',
           }}
         >
           <button
+            type="button"
             onClick={() => applyCameraPreset('iso')}
-            className="btn btn-secondary"
+            className="btn btn-ghost"
             title="Isometric 3D View"
             style={{
-              padding: '9px 12px',
-              border: 'none',
+              padding: '9px 11px',
               borderRadius: 0,
-              fontSize: '11px',
-              fontWeight: 600,
+              fontSize: '10.5px',
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 700,
               color: cameraPreset === 'iso' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-              background: cameraPreset === 'iso' ? 'rgba(0, 240, 255, 0.15)' : 'transparent',
+              background: cameraPreset === 'iso' ? 'rgba(0, 240, 255, 0.14)' : 'transparent',
             }}
           >
             ISO 45°
           </button>
           <div style={{ height: '1px', background: 'var(--border-subtle)' }} />
           <button
+            type="button"
             onClick={() => applyCameraPreset('top')}
-            className="btn btn-secondary"
+            className="btn btn-ghost"
             title="Top-Down Plan View"
             style={{
-              padding: '9px 12px',
-              border: 'none',
+              padding: '9px 11px',
               borderRadius: 0,
-              fontSize: '11px',
-              fontWeight: 600,
+              fontSize: '10.5px',
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 700,
               color: cameraPreset === 'top' ? 'var(--accent-cyan)' : 'var(--text-secondary)',
-              background: cameraPreset === 'top' ? 'rgba(0, 240, 255, 0.15)' : 'transparent',
+              background: cameraPreset === 'top' ? 'rgba(0, 240, 255, 0.14)' : 'transparent',
             }}
           >
             TOP 2D
           </button>
           <div style={{ height: '1px', background: 'var(--border-subtle)' }} />
           <button
+            type="button"
             onClick={resetCamera}
-            className="btn btn-secondary"
+            className="btn btn-ghost"
             title="Reset Camera Center"
             style={{
-              padding: '9px 12px',
-              border: 'none',
+              padding: '9px 11px',
               borderRadius: 0,
               display: 'flex',
               alignItems: 'center',
@@ -1441,13 +1461,18 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
 
         {/* 3D Model & Layer Settings Button */}
         <button
+          type="button"
           onClick={() => setShowSettingsDrawer(!showSettingsDrawer)}
-          className="btn btn-secondary"
+          className="hud-panel"
           style={{
             padding: '10px',
-            borderRadius: '10px',
-            background: showSettingsDrawer ? 'rgba(0, 240, 255, 0.2)' : 'rgba(10, 14, 22, 0.88)',
-            borderColor: showSettingsDrawer ? 'var(--accent-cyan)' : 'var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            color: showSettingsDrawer ? 'var(--accent-cyan)' : 'var(--text-primary)',
+            background: showSettingsDrawer ? 'rgba(0, 240, 255, 0.16)' : undefined,
+            borderColor: showSettingsDrawer ? 'rgba(0, 240, 255, 0.5)' : undefined,
           }}
           title="3D Model & Visual Layers Settings"
         >
@@ -1458,28 +1483,27 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
       {/* 3D Settings Drawer / Modal */}
       {showSettingsDrawer && (
         <div
+          className="hud-panel"
           style={{
             position: 'absolute',
             top: '64px',
-            right: '68px',
-            width: '280px',
-            background: 'rgba(13, 18, 29, 0.95)',
-            backdropFilter: 'blur(16px)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: '12px',
+            right: '82px',
+            width: '290px',
             padding: '16px',
             zIndex: 25,
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.6)',
             fontSize: '12px',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-            <span style={{ fontWeight: 700, color: '#FFFFFF', fontSize: '13px' }}>
-              3D DIGITAL TWIN OPTIONS
+            <span style={{ fontWeight: 700, color: '#FFFFFF', fontSize: '12.5px', fontFamily: 'var(--font-display)' }}>
+              3D Digital Twin Options
             </span>
             <button
+              type="button"
               onClick={() => setShowSettingsDrawer(false)}
-              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              className="modal-close-btn"
+              style={{ width: '26px', height: '26px', fontSize: '12px' }}
+              aria-label="Close 3D options"
             >
               ✕
             </button>
@@ -1487,26 +1511,40 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
 
           {/* Custom 3D Model Upload (.glb / .gltf) */}
           <div style={{ marginBottom: '16px' }}>
-            <span style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
-              CUSTOM 3D ROBOT MODEL (GLTF / GLB)
+            <span
+              style={{
+                display: 'block',
+                fontSize: '10px',
+                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                color: 'var(--text-muted)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                marginBottom: '6px',
+              }}
+            >
+              Custom 3D Robot Model (GLTF / GLB)
             </span>
             <input
               type="file"
+              aria-label="Upload custom 3D robot model"
               ref={fileInputRef}
               accept=".gltf,.glb"
               onChange={handleFileUpload}
               style={{ display: 'none' }}
             />
             <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="btn btn-secondary"
-              style={{ width: '100%', justifyContent: 'center', gap: '6px', padding: '8px' }}
+              className="btn btn-secondary btn-sm"
+              style={{ width: '100%', justifyContent: 'center', gap: '6px' }}
             >
               <Upload size={14} />
               <span>{customModelName ? `Loaded: ${customModelName}` : 'Load .GLTF / .GLB File'}</span>
             </button>
             {customModelName && (
               <button
+                type="button"
                 onClick={() => {
                   setCustomModelName(null);
                   customGltfModelRef.current = null;
@@ -1517,9 +1555,9 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
                   background: 'transparent',
                   border: 'none',
                   color: 'var(--accent-amber)',
-                  fontSize: '10px',
+                  fontSize: '11px',
                   cursor: 'pointer',
-                  marginTop: '4px',
+                  marginTop: '6px',
                   display: 'block',
                 }}
               >
@@ -1530,8 +1568,17 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
 
           {/* Visual Layer Toggles */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)' }}>
-              3D SCENE LAYERS
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                color: 'var(--text-muted)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+              }}
+            >
+              3D Scene Layers
             </span>
 
             {[
@@ -1541,36 +1588,44 @@ export const ThreeDigitalTwin3D: React.FC<ThreeDigitalTwin3DProps> = ({ onSelect
               { label: 'Holographic Labels', state: showLabels, toggle: () => setShowLabels(!showLabels) },
               { label: 'Demo Warehouse Props', state: showDemoProps, toggle: () => setShowDemoProps(!showDemoProps) },
             ].map(({ label, state, toggle }) => (
-              <label
+              <div
                 key={label}
                 onClick={toggle}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '6px 8px',
-                  background: 'var(--bg-surface-elevated)',
-                  borderRadius: '6px',
+                  padding: '7px 10px',
+                  background: 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: '8px',
                   cursor: 'pointer',
-                  color: state ? '#FFFFFF' : 'var(--text-muted)',
+                  color: state ? '#FFFFFF' : 'var(--text-secondary)',
                 }}
               >
                 <span>{label}</span>
-                <span
-                  style={{
-                    width: '16px',
-                    height: '16px',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-subtle)',
-                    background: state ? 'var(--accent-cyan)' : 'transparent',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={state}
+                  aria-label={label}
+                  className="fms-switch"
+                  style={{ width: '36px', height: '20px' }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggle();
                   }}
                 >
-                  {state && <Check size={12} color="#07090E" />}
-                </span>
-              </label>
+                  <span
+                    className="fms-switch-thumb"
+                    style={{
+                      width: '14px',
+                      height: '14px',
+                      transform: state ? 'translateX(16px)' : 'translateX(0)',
+                    }}
+                  />
+                </button>
+              </div>
             ))}
           </div>
         </div>

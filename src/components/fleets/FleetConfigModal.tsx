@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties, type FC, type SubmitEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -16,8 +16,6 @@ import {
   Crosshair,
   MapPin,
   Save,
-  Check,
-  Compass,
 } from 'lucide-react';
 import { describeApiError, rmfClient } from '../../services/rmf-client';
 import { FleetConfigBody, FleetConfigRecord, NavGraphDetail, NavGraphFile } from '../../types/fmsApi';
@@ -52,7 +50,7 @@ const FINISHING_REQUESTS = ['charge', 'park', 'nothing'];
 
 type ModalTab = 'general' | 'calibration' | 'kinematics' | 'tasks' | 'json';
 
-const customInputStyle: React.CSSProperties = {
+const customInputStyle: CSSProperties = {
   width: '100%',
   padding: '9px 12px',
   borderRadius: '8px',
@@ -65,7 +63,7 @@ const customInputStyle: React.CSSProperties = {
   boxSizing: 'border-box',
 };
 
-const customLabelStyle: React.CSSProperties = {
+const customLabelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: '6px',
@@ -74,33 +72,33 @@ const customLabelStyle: React.CSSProperties = {
   color: '#94A3B8',
 };
 
-const cardBoxStyle: React.CSSProperties = {
+const cardBoxStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: '14px',
   padding: '18px',
   borderRadius: '12px',
-  border: '1px solid rgba(255, 255, 255, 0.08)',
-  background: 'rgba(15, 23, 42, 0.55)',
+  border: '1px solid var(--border-subtle)',
+  background: 'var(--bg-surface-elevated)',
 };
 
-const cardTitleStyle: React.CSSProperties = {
-  fontSize: '13px',
-  fontWeight: 600,
-  color: '#FFFFFF',
-  letterSpacing: '0.02em',
+const cardTitleStyle: CSSProperties = {
+  fontSize: '14.5px',
+  fontWeight: 700,
+  color: 'var(--text-primary)',
+  letterSpacing: '0.01em',
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
 };
 
-const gridStyle: React.CSSProperties = {
+const gridStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
   gap: '12px',
 };
 
-const NumberField: React.FC<{
+const NumberField: FC<{
   label: string;
   value: number | undefined;
   onChange: (value: number) => void;
@@ -138,7 +136,7 @@ const NumberField: React.FC<{
   </label>
 );
 
-const CheckField: React.FC<{ label: string; checked: boolean; onChange: (checked: boolean) => void }> = ({
+const CheckField: FC<{ label: string; checked: boolean; onChange: (checked: boolean) => void }> = ({
   label,
   checked,
   onChange,
@@ -169,7 +167,7 @@ const CheckField: React.FC<{ label: string; checked: boolean; onChange: (checked
   </label>
 );
 
-const JsonField: React.FC<{ label: string; value: unknown; onChange: (value: any) => void }> = ({
+const JsonField: FC<{ label: string; value: unknown; onChange: (value: any) => void }> = ({
   label,
   value,
   onChange,
@@ -229,7 +227,7 @@ interface Props {
   onSaved: (text: string) => void;
 }
 
-export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) => {
+export const FleetConfigModal: FC<Props> = ({ fleet, onClose, onSaved }) => {
   const isEdit = Boolean(fleet);
   const [activeTab, setActiveTab] = useState<ModalTab>('general');
   const [name, setName] = useState<string>(fleet?.name ?? '');
@@ -360,7 +358,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
     });
   };
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
     if (!isEdit && !/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
@@ -431,8 +429,8 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
         inset: 0,
         zIndex: 99999,
         background: 'rgba(3, 7, 18, 0.85)',
-        backdropFilter: 'blur(16px)',
         WebkitBackdropFilter: 'blur(16px)',
+        backdropFilter: 'blur(16px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -452,9 +450,9 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
           flexDirection: 'column',
           overflow: 'hidden',
           borderRadius: '16px',
-          background: 'linear-gradient(180deg, #0F172A 0%, #0B1120 100%)',
-          border: '1px solid rgba(0, 240, 255, 0.25)',
-          boxShadow: '0 0 60px rgba(0, 240, 255, 0.12), 0 25px 65px rgba(0, 0, 0, 0.85)',
+          background: 'var(--bg-card)',
+          border: '1px solid var(--border-medium)',
+          boxShadow: 'var(--shadow-card-elevated)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -462,7 +460,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
         <div
           style={{
             padding: '16px 24px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -549,8 +547,8 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
             display: 'flex',
             alignItems: 'center',
             padding: '0 24px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-            background: 'rgba(7, 11, 20, 0.75)',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: 'var(--bg-surface-elevated)',
             gap: '6px',
             flexShrink: 0,
             overflowX: 'auto',
@@ -757,6 +755,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                             </span>
                           </div>
                           <input
+                            aria-label={`Level ${level} map ID`}
                             style={{ ...customInputStyle, fontFamily: 'var(--font-mono)' }}
                             placeholder="e.g. 1"
                             value={levelMaps[level]?.map_id ?? ''}
@@ -768,6 +767,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                             }
                           />
                           <input
+                            aria-label={`Level ${level} map name`}
                             style={customInputStyle}
                             placeholder="e.g. office_L1"
                             value={levelMaps[level]?.map_name ?? ''}
@@ -835,8 +835,8 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                     justifyContent: 'space-between',
                     padding: '8px 12px',
                     borderRadius: '8px',
-                    background: 'rgba(0, 0, 0, 0.3)',
-                    border: '1px solid rgba(255, 255, 255, 0.05)',
+                    background: 'var(--bg-surface-elevated)',
+                    border: '1px solid var(--border-subtle)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -913,6 +913,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                       }}
                     >
                       <input
+                        aria-label={`RMF X point ${row + 1} on ${selectedCalibrationLevel}`}
                         style={{ ...customInputStyle, fontFamily: 'var(--font-mono)' }}
                         type="number"
                         step={0.01}
@@ -920,6 +921,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                         onChange={(e) => setPoint(selectedCalibrationLevel, row, 'rmf', 0, Number(e.target.value))}
                       />
                       <input
+                        aria-label={`RMF Y point ${row + 1} on ${selectedCalibrationLevel}`}
                         style={{ ...customInputStyle, fontFamily: 'var(--font-mono)' }}
                         type="number"
                         step={0.01}
@@ -927,6 +929,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                         onChange={(e) => setPoint(selectedCalibrationLevel, row, 'rmf', 1, Number(e.target.value))}
                       />
                       <input
+                        aria-label={`Robot X point ${row + 1} on ${selectedCalibrationLevel}`}
                         style={{ ...customInputStyle, fontFamily: 'var(--font-mono)' }}
                         type="number"
                         step={0.01}
@@ -934,6 +937,7 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                         onChange={(e) => setPoint(selectedCalibrationLevel, row, 'robot', 0, Number(e.target.value))}
                       />
                       <input
+                        aria-label={`Robot Y point ${row + 1} on ${selectedCalibrationLevel}`}
                         style={{ ...customInputStyle, fontFamily: 'var(--font-mono)' }}
                         type="number"
                         step={0.01}
@@ -967,6 +971,111 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
                     </div>
                   ))}
                 </div>
+
+                {/* Calibration Metrics & Estimated Transform */}
+                {(() => {
+                  let scaleEstimate = 1;
+                  let yawEstimate = 0;
+                  let hasValidEstimate = false;
+                  if (currentRmfPoints.length >= 2 && currentRobotPoints.length >= 2) {
+                    const p0 = currentRmfPoints[0];
+                    const p1 = currentRmfPoints[1];
+                    const r0 = currentRobotPoints[0];
+                    const r1 = currentRobotPoints[1];
+                    if (p0 && p1 && r0 && r1) {
+                      const dRmf = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+                      const dRobot = Math.hypot(r1[0] - r0[0], r1[1] - r0[1]);
+                      if (dRmf > 0.001) {
+                        scaleEstimate = dRobot / dRmf;
+                        const aRmf = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+                        const aRobot = Math.atan2(r1[1] - r0[1], r1[0] - r0[0]);
+                        yawEstimate = ((aRobot - aRmf) * 180) / Math.PI;
+                        while (yawEstimate > 180) yawEstimate -= 360;
+                        while (yawEstimate < -180) yawEstimate += 360;
+                        hasValidEstimate = true;
+                      }
+                    }
+                  }
+
+                  return (
+                    <div
+                      style={{
+                        padding: '14px 16px',
+                        borderRadius: '10px',
+                        background: 'var(--bg-surface-elevated)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                        marginTop: '12px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                        <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                          Estimated Transformation &amp; Scale Analysis
+                        </span>
+                        {hasValidEstimate && (
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              padding: '2px 8px',
+                              borderRadius: '5px',
+                              background:
+                                Math.abs(scaleEstimate - 1.0) < 0.08
+                                  ? 'rgba(16, 185, 129, 0.15)'
+                                  : 'rgba(245, 158, 11, 0.15)',
+                              color:
+                                Math.abs(scaleEstimate - 1.0) < 0.08
+                                  ? '#34D399'
+                                  : '#FCD34D',
+                              border: `1px solid ${
+                                Math.abs(scaleEstimate - 1.0) < 0.08
+                                  ? 'rgba(16, 185, 129, 0.3)'
+                                  : 'rgba(245, 158, 11, 0.3)'
+                              }`,
+                              fontWeight: 600,
+                            }}
+                          >
+                            {Math.abs(scaleEstimate - 1.0) < 0.08
+                              ? 'Metric 1:1 Scale Detected'
+                              : `Non-Unit Scale (${scaleEstimate.toFixed(2)}x)`}
+                          </span>
+                        )}
+                      </div>
+
+                      {hasValidEstimate ? (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+                          <div style={{ padding: '8px 10px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '7px' }}>
+                            <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Estimated Scale Ratio</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent-cyan)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                              {scaleEstimate.toFixed(3)}x
+                            </div>
+                          </div>
+                          <div style={{ padding: '8px 10px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '7px' }}>
+                            <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Frame Yaw Offset</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#FFFFFF', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                              {yawEstimate.toFixed(1)}°
+                            </div>
+                          </div>
+                          <div style={{ padding: '8px 10px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '7px' }}>
+                            <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Reference Count</div>
+                            <div style={{ fontSize: '13px', fontWeight: 700, color: '#FFFFFF', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                              {currentRmfPoints.length} Point Pairs
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                          Define at least 2 non-coincident points to compute scale and yaw offsets.
+                        </span>
+                      )}
+
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)', paddingTop: '8px', lineHeight: 1.45 }}>
+                        💡 <strong>Calibration Guide:</strong> Open-RMF uses global metric meters. If your vendor fleet reports raw pixel coordinates or decimeters, these reference points map your robot&apos;s internal local frame directly into the facility traffic plan.
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -1289,8 +1398,8 @@ export const FleetConfigModal: React.FC<Props> = ({ fleet, onClose, onSaved }) =
           <div
             style={{
               padding: '16px 24px',
-              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-              background: 'rgba(7, 11, 20, 0.95)',
+              borderTop: '1px solid var(--border-subtle)',
+              background: 'var(--bg-surface-elevated)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',

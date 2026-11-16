@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, useEffect, type FC } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { FmsProvider } from './context/FmsContext';
 import { Header } from './components/layout/Header';
@@ -15,11 +15,11 @@ import { AlertsView } from './components/alerts/AlertsView';
 import { SettingsView } from './components/settings/SettingsView';
 import './index.css';
 
-const MainLayout: React.FC = () => {
+const MainLayout: FC = () => {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => window.innerWidth <= 1180);
   const [isEStopModalOpen, setIsEStopModalOpen] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth <= 1024 && !isSidebarCollapsed) {
         setIsSidebarCollapsed(true);

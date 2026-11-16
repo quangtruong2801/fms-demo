@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback, type FC, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   FleetState,
@@ -14,6 +14,7 @@ import {
 } from '../types/rmf';
 import { NavigationTab, FmsSettings, DispatchTaskFormData } from '../types/fms';
 import {
+  EMPTY_BUILDING_MAP,
   INITIAL_BUILDING_MAP,
   INITIAL_FLEETS,
   INITIAL_TASKS,
@@ -23,6 +24,7 @@ import {
   INITIAL_ALERTS,
   INITIAL_MUTEX_GROUPS,
 } from '../services/mock-data';
+import { playAlertChime } from '../services/sound-alert';
 import { rmfClient } from '../services/rmf-client';
 import { SimulationEngine } from '../services/simulation-engine';
 
@@ -73,15 +75,16 @@ const DEFAULT_SETTINGS: FmsSettings = {
   autoConnect: true,
   simulationMode: false,
   soundEnabled: true,
-  theme: 'cyber',
+  theme: 'dark',
   refreshIntervalMs: 2500,
+  language: 'en',
 };
 
 /**
  * Sanitizes BuildingMap to prevent mixing old mock/office building walls & waypoints
  * with custom imported floorplans (e.g. warehouse layout).
  */
-export function sanitizeBuildingMap(map: BuildingMap): BuildingMap {
+function sanitizeBuildingMap(map: BuildingMap): BuildingMap {
   if (!map || !map.levels) return map;
 
   const sanitizedLevels = map.levels.map((lvl) => {
@@ -180,7 +183,7 @@ export function sanitizeBuildingMap(map: BuildingMap): BuildingMap {
   };
 }
 
-export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const FmsProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -223,20 +226,30 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const saved = localStorage.getItem('vntt_fms_custom_building_map');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.levels && parsed.levels.length > 0) {
+        const name = (parsed?.name || '').toLowerCase();
+        if (
+          parsed &&
+          parsed.levels &&
+          parsed.levels.length > 0 &&
+          !name.includes('hotel') &&
+          !name.includes('airport') &&
+          name !== 'hotel grand horizon'
+        ) {
           return sanitizeBuildingMap(parsed);
+        } else {
+          localStorage.removeItem('vntt_fms_custom_building_map');
         }
       }
     } catch (e) {
       console.warn('Could not parse cached building map', e);
     }
-    return INITIAL_BUILDING_MAP;
+    return EMPTY_BUILDING_MAP;
   });
   const [doorStates, setDoorStates] = useState<Record<string, DoorState>>(INITIAL_DOOR_STATES);
   const [liftStates, setLiftStates] = useState<Record<string, LiftState>>(INITIAL_LIFT_STATES);
   const [workcells, setWorkcells] = useState<WorkcellItem[]>(INITIAL_WORKCELLS);
   const [alerts, setAlerts] = useState<Alert[]>(INITIAL_ALERTS);
-  const [mutexGroups] = useState<MutexGroup[]>(INITIAL_MUTEX_GROUPS);
+  const [mutexGroups, setMutexGroups] = useState<MutexGroup[]>(INITIAL_MUTEX_GROUPS);
 
   const [settings, setSettings] = useState<FmsSettings>(() => {
     // Override local storage if it was pointing to localhost:8000
@@ -269,6 +282,13 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  // Sync theme attribute to HTML and Body for CSS theming
+  useEffect(() => {
+    const activeTheme = settings.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', activeTheme);
+    document.body.setAttribute('data-theme', activeTheme);
+  }, [settings.theme]);
+
   // Simulation engine setup
   useEffect(() => {
     if (settings.simulationMode && !isEStopActive) {
@@ -294,6 +314,15 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       rmfClient.updateUrls(settings.apiServerUrl, settings.trajectoryServerUrl);
       rmfClient.initSocket((connected) => {
         setIsBackendConnected(connected);
+        if (!connected) {
+          setFleets([]);
+          setTasks([]);
+          setDoorStates({});
+          setLiftStates({});
+          setWorkcells([]);
+          setMutexGroups([]);
+          setAlerts([]);
+        }
       });
 
       // Revalidate building map with live backend on startup (stale-while-revalidate)
@@ -312,9 +341,18 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             } catch (e) {
               console.warn('Failed to cache building map to localStorage', e);
             }
+          } else {
+            setBuildingMap(EMPTY_BUILDING_MAP);
           }
         } catch (e) {
-          console.warn('Initial map fetch notice (using cache/default):', e);
+          console.warn('Initial map fetch notice (using cache/empty):', e);
+          setBuildingMap((prev) => {
+            const name = (prev.name || '').toLowerCase();
+            if (name.includes('hotel') || name.includes('airport')) {
+              return EMPTY_BUILDING_MAP;
+            }
+            return prev;
+          });
         }
       };
       fetchInitialMapOnce();
@@ -331,23 +369,37 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             rmfClient.getIngestors(),
           ]);
 
-          const f = fleetResult.status === 'fulfilled' ? fleetResult.value : null;
-          const t = taskResult.status === 'fulfilled' ? taskResult.value : null;
-          const doors = doorResult.status === 'fulfilled' ? doorResult.value : null;
-          const lifts = liftResult.status === 'fulfilled' ? liftResult.value : null;
-          const disp = dispenserResult.status === 'fulfilled' ? dispenserResult.value : null;
-          const ing = ingestorResult.status === 'fulfilled' ? ingestorResult.value : null;
+          const isAnyConnected =
+            fleetResult.status === 'fulfilled' ||
+            taskResult.status === 'fulfilled' ||
+            doorResult.status === 'fulfilled';
 
-          if (f && f.length > 0) {
-            setFleets(f);
-            setIsBackendConnected(true);
-          }
-          if (t) setTasks(t);
-          if (disp && ing && (disp.length > 0 || ing.length > 0)) {
-            setWorkcells([...disp, ...ing]);
+          if (!isAnyConnected) {
+            setIsBackendConnected(false);
+            setFleets([]);
+            setTasks([]);
+            setDoorStates({});
+            setLiftStates({});
+            setWorkcells([]);
+            setMutexGroups([]);
+            setAlerts([]);
+            return;
           }
 
-          if (doors) {
+          setIsBackendConnected(true);
+
+          const f = fleetResult.status === 'fulfilled' ? fleetResult.value : [];
+          setFleets(f || []);
+
+          const t = taskResult.status === 'fulfilled' ? taskResult.value : [];
+          setTasks(t || []);
+
+          const disp = dispenserResult.status === 'fulfilled' ? dispenserResult.value : [];
+          const ing = ingestorResult.status === 'fulfilled' ? ingestorResult.value : [];
+          setWorkcells([...(disp || []), ...(ing || [])]);
+
+          const doors = doorResult.status === 'fulfilled' ? doorResult.value : [];
+          if (doors && doors.length > 0) {
             const states = await Promise.allSettled(
               doors.map((door) => rmfClient.getDoorState(door.name)),
             );
@@ -358,17 +410,70 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               }
             });
             setDoorStates(nextDoorStates);
+          } else {
+            setDoorStates({});
           }
 
-          if (lifts) {
+          const lifts = liftResult.status === 'fulfilled' ? liftResult.value : [];
+          if (lifts && lifts.length > 0) {
             const nextLiftStates: Record<string, LiftState> = {};
             lifts.forEach((lift) => {
               nextLiftStates[lift.lift_name] = lift;
             });
             setLiftStates(nextLiftStates);
+          } else {
+            setLiftStates({});
           }
+
+          // Dynamically compute active mutex groups held by real robots
+          const activeMutexMap = new Map<string, string>();
+          (f || []).forEach((fl) => {
+            fl.robots.forEach((r) => {
+              (r.mutex_groups || []).forEach((mg) => {
+                activeMutexMap.set(mg, r.name);
+              });
+            });
+          });
+          if (activeMutexMap.size > 0) {
+            const derivedMutex: MutexGroup[] = Array.from(activeMutexMap.entries()).map(([name, lockedBy]) => ({
+              name,
+              locked_by: lockedBy,
+              waiting_queue: [],
+            }));
+            setMutexGroups(derivedMutex);
+          } else {
+            setMutexGroups([]);
+          }
+
+          // Dynamically compute real alerts from robot states / issues
+          const derivedAlerts: Alert[] = [];
+          (f || []).forEach((fl) => {
+            fl.robots.forEach((r) => {
+              if (r.mode === 'emergency' || r.mode === 'error') {
+                derivedAlerts.push({
+                  id: `alert_${r.name}_${r.mode}`,
+                  title: `Robot ${r.name} Error`,
+                  message: r.issues && r.issues.length > 0 ? r.issues.join(', ') : `Robot reported ${r.mode} status`,
+                  severity: 'critical',
+                  timestamp: r.last_heartbeat || Date.now(),
+                  acknowledged: false,
+                  entity_type: 'robot',
+                  entity_id: r.name,
+                });
+              }
+            });
+          });
+          setAlerts(derivedAlerts);
         } catch (err) {
           console.warn('Sync live backend warning:', err);
+          setIsBackendConnected(false);
+          setFleets([]);
+          setTasks([]);
+          setDoorStates({});
+          setLiftStates({});
+          setWorkcells([]);
+          setMutexGroups([]);
+          setAlerts([]);
         }
       };
 
@@ -409,6 +514,9 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       ...prev,
     ]);
+    if (settings.soundEnabled) {
+      playAlertChime('critical');
+    }
   };
 
   const resetEStop = () => {
@@ -755,8 +863,22 @@ export const FmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const resetBuildingMap = useCallback(() => {
     localStorage.removeItem('vntt_fms_custom_building_map');
-    setBuildingMap(INITIAL_BUILDING_MAP);
-  }, []);
+    setBuildingMap(EMPTY_BUILDING_MAP);
+    if (!settings.simulationMode) {
+      rmfClient.getBuildingMap().then((freshMap) => {
+        if (freshMap && freshMap.levels && freshMap.levels.length > 0) {
+          const clean = sanitizeBuildingMap(freshMap);
+          setBuildingMap(clean);
+          setSelectedFloor((prev) => {
+            const exists = clean.levels.some((l) => l.name === prev);
+            return exists ? prev : clean.levels[0].name;
+          });
+        }
+      }).catch(() => {
+        setBuildingMap(EMPTY_BUILDING_MAP);
+      });
+    }
+  }, [settings.simulationMode]);
 
   const refreshBuildingMap = useCallback(async () => {
     const freshMap = await rmfClient.getBuildingMap();

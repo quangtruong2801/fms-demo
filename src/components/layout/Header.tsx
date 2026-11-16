@@ -1,24 +1,41 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, type FC } from 'react';
 import {
   ShieldAlert,
   Radio,
   Clock,
   Bell,
-  Cpu,
   Layers,
   Activity,
   RotateCcw,
   Menu,
+  Building2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useFms } from '../../context/FmsContext';
+import { NavigationTab } from '../../types/fms';
 
 interface HeaderProps {
   onOpenEStopModal: () => void;
   onToggleSidebar?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenEStopModal, onToggleSidebar }) => {
+const TAB_TITLES: Record<NavigationTab, { title: string; section: string }> = {
+  overview: { title: 'Cockpit Overview', section: 'Operations' },
+  map: { title: 'Digital Twin Map', section: 'Operations' },
+  tasks: { title: 'Task Center', section: 'Operations' },
+  fleets: { title: 'Fleets & Telemetry', section: 'Fleet & Facility' },
+  infrastructure: { title: 'Doors & Elevators', section: 'Fleet & Facility' },
+  alerts: { title: 'Alerts & Incidents', section: 'Fleet & Facility' },
+  'traffic-editor': { title: 'Traffic Editor', section: 'Engineering' },
+  setup: { title: 'Setup Wizard', section: 'Engineering' },
+  settings: { title: 'System Config', section: 'Engineering' },
+};
+
+export const Header: FC<HeaderProps> = ({ onOpenEStopModal, onToggleSidebar }) => {
   const {
+    activeTab,
+    buildingMap,
     fleets,
     tasks,
     alerts,
@@ -59,237 +76,273 @@ export const Header: React.FC<HeaderProps> = ({ onOpenEStopModal, onToggleSideba
 
   const isCompact = windowWidth <= 1180;
   const isMobile = windowWidth <= 768;
+  const tabMeta = TAB_TITLES[activeTab] || TAB_TITLES.overview;
+
+  const modeColor = settings.simulationMode
+    ? 'var(--accent-amber)'
+    : isBackendConnected
+    ? 'var(--accent-emerald)'
+    : 'var(--accent-crimson)';
+
+  const modeBg = settings.simulationMode
+    ? 'rgba(245, 158, 11, 0.12)'
+    : isBackendConnected
+    ? 'rgba(16, 185, 129, 0.12)'
+    : 'rgba(239, 68, 68, 0.12)';
+
+  const modeBorder = settings.simulationMode
+    ? 'rgba(245, 158, 11, 0.32)'
+    : isBackendConnected
+    ? 'rgba(16, 185, 129, 0.32)'
+    : 'rgba(239, 68, 68, 0.32)';
 
   return (
     <header
       style={{
-        height: '60px',
-        background: 'rgba(13, 18, 29, 0.95)',
-        backdropFilter: 'blur(16px)',
-        borderBottom: '1px solid var(--border-subtle)',
+        height: '56px',
+        background: isEStopActive
+          ? 'rgba(239, 68, 68, 0.12)'
+          : 'var(--bg-card)',
+        borderBottom: isEStopActive
+          ? '1px solid rgba(239, 68, 68, 0.45)'
+          : '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: isMobile ? '0 12px' : '0 20px',
-        zIndex: 50,
+        zIndex: 45,
         gap: '12px',
         flexShrink: 0,
       }}
     >
-      {/* Brand & System Title */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+      {/* Left: Mobile drawer button + Active Context / Facility */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
         {onToggleSidebar && isMobile && (
           <button
+            type="button"
             onClick={onToggleSidebar}
             className="btn btn-secondary btn-sm"
             style={{ padding: '6px' }}
+            aria-label="Toggle navigation menu"
           >
-            <Menu size={18} />
+            <Menu size={16} />
           </button>
         )}
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '36px',
-            height: '36px',
-            borderRadius: '8px',
-            background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)',
-            border: '1px solid rgba(0, 240, 255, 0.4)',
-            boxShadow: '0 0 12px rgba(0, 240, 255, 0.2)',
-            flexShrink: 0,
-          }}
-        >
-          <Cpu size={20} color="var(--accent-cyan)" />
-        </div>
-
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span
-              style={{
-                fontSize: '14px',
-                fontWeight: 700,
-                letterSpacing: '0.8px',
-                color: '#FFFFFF',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              VNTT <span style={{ color: 'var(--accent-cyan)' }}>FMS</span>
-            </span>
-            {!isMobile && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span
                 style={{
-                  fontSize: '9px',
-                  padding: '1px 5px',
-                  borderRadius: '4px',
-                  background: 'rgba(0, 240, 255, 0.1)',
-                  color: 'var(--accent-cyan)',
-                  border: '1px solid rgba(0, 240, 255, 0.2)',
-                  fontFamily: 'var(--font-mono)',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: isMobile ? '14px' : '15.5px',
+                  fontWeight: 700,
+                  color: 'var(--text-primary)',
                   whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
               >
-                OPEN-RMF v2.0
+                {tabMeta.title}
               </span>
-            )}
+              {!isCompact && (
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--text-muted)',
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    background: 'var(--bg-surface-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                    fontWeight: 600,
+                  }}
+                >
+                  {tabMeta.section}
+                </span>
+              )}
+            </div>
           </div>
-          {!isCompact && (
-            <span style={{ fontSize: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-              Autonomous Fleet & Traffic Orchestration
-            </span>
+
+          {!isCompact && buildingMap?.name && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('map')}
+              title="Open Digital Twin Map"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                background: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-secondary)',
+                fontSize: '12.5px',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <Building2 size={13} color="var(--accent-sky)" />
+              <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{buildingMap.name}</span>
+              <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11.5px', fontWeight: 600 }}>
+                {buildingMap.levels?.length || 1}F
+              </span>
+            </button>
           )}
         </div>
       </div>
 
-      {/* Real-time System Telemetry Indicators */}
+      {/* Right: Real-time System Telemetry Indicators */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: isCompact ? '8px' : '14px',
+          gap: isCompact ? '8px' : '10px',
           flexShrink: 1,
           justifyContent: 'flex-end',
         }}
       >
         {/* Mode / Server status */}
-        <div
+        <button
+          type="button"
           onClick={() => updateSettings({ simulationMode: !settings.simulationMode })}
           title="Click to toggle Simulation Mode / Real RMF Backend connection"
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
             padding: '4px 10px',
-            borderRadius: '20px',
-            background: settings.simulationMode
-              ? 'rgba(245, 158, 11, 0.12)'
-              : isBackendConnected
-              ? 'rgba(16, 185, 129, 0.12)'
-              : 'rgba(239, 68, 68, 0.12)',
-            border: `1px solid ${
-              settings.simulationMode
-                ? 'rgba(245, 158, 11, 0.3)'
-                : isBackendConnected
-                ? 'rgba(16, 185, 129, 0.3)'
-                : 'rgba(239, 68, 68, 0.3)'
-            }`,
+            borderRadius: '6px',
+            background: modeBg,
+            border: `1px solid ${modeBorder}`,
             cursor: 'pointer',
-            transition: 'all 0.2s',
+            transition: 'all 0.15s',
             whiteSpace: 'nowrap',
             flexShrink: 0,
+            outline: 'none',
           }}
         >
-          <Radio
-            size={12}
-            color={
-              settings.simulationMode
-                ? 'var(--accent-amber)'
-                : isBackendConnected
-                ? 'var(--accent-emerald)'
-                : 'var(--accent-crimson)'
-            }
-          />
           <span
             style={{
-              fontSize: '11px',
-              fontWeight: 600,
-              letterSpacing: '0.4px',
-              color: settings.simulationMode
-                ? 'var(--accent-amber)'
-                : isBackendConnected
-                ? 'var(--accent-emerald)'
-                : 'var(--accent-crimson)',
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              background: modeColor,
+            }}
+          />
+          <Radio size={12} color={modeColor} />
+          <span
+            style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              fontFamily: 'var(--font-mono)',
+              letterSpacing: '0.02em',
+              color: modeColor,
             }}
           >
             {isCompact
               ? settings.simulationMode
                 ? 'SIM'
                 : isBackendConnected
-                ? 'RMF LIVE'
+                ? 'LIVE'
                 : 'OFFLINE'
               : settings.simulationMode
               ? 'SIMULATION'
               : isBackendConnected
-              ? 'RMF BACKEND ONLINE'
+              ? 'RMF LIVE'
               : 'OFFLINE'}
           </span>
-        </div>
+        </button>
 
         {/* Robot Health Pill */}
-        <div
-          title={`${activeRobots} active out of ${totalRobots} total robots`}
+        <button
+          type="button"
+          onClick={() => setActiveTab('fleets')}
+          title={`${activeRobots} active out of ${totalRobots} total robots — Click to view fleets`}
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '5px',
-            fontSize: '12px',
+            gap: '6px',
+            fontSize: '12.5px',
             color: 'var(--text-secondary)',
-            background: 'rgba(255, 255, 255, 0.03)',
-            padding: '4px 8px',
+            background: 'var(--bg-surface-elevated)',
+            padding: '4px 10px',
             borderRadius: '6px',
             border: '1px solid var(--border-subtle)',
             whiteSpace: 'nowrap',
             flexShrink: 0,
+            cursor: 'pointer',
           }}
         >
-          <Activity size={14} color="var(--accent-cyan)" />
-          <strong style={{ color: '#FFFFFF', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+          <Activity size={13} color="var(--accent-sky)" />
+          {!isCompact && <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Fleet</span>}
+          <strong style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '12.5px' }}>
             {activeRobots}/{totalRobots}
           </strong>
-        </div>
+        </button>
 
         {/* Tasks Pill */}
         {!isMobile && (
-          <div
-            title={`${underwayTasks} active missions underway`}
+          <button
+            type="button"
+            onClick={() => setActiveTab('tasks')}
+            title={`${underwayTasks} active missions underway — Click to view tasks`}
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '5px',
-              fontSize: '12px',
+              gap: '6px',
+              fontSize: '12.5px',
               color: 'var(--text-secondary)',
-              background: 'rgba(255, 255, 255, 0.03)',
-              padding: '4px 8px',
+              background: 'var(--bg-surface-elevated)',
+              padding: '4px 10px',
               borderRadius: '6px',
               border: '1px solid var(--border-subtle)',
               whiteSpace: 'nowrap',
               flexShrink: 0,
+              cursor: 'pointer',
             }}
           >
-            <Layers size={14} color="var(--accent-emerald)" />
-            <strong style={{ color: '#FFFFFF', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+            <Layers size={13} color="var(--accent-emerald)" />
+            {!isCompact && <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Tasks</span>}
+            <strong style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', fontSize: '12.5px' }}>
               {underwayTasks}
             </strong>
-          </div>
+          </button>
         )}
 
         {/* Master E-Stop Button */}
         {isEStopActive ? (
           <button
+            type="button"
             onClick={resetEStop}
             className="btn btn-sm"
             style={{
-              background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+              background: '#059669',
               color: '#FFFFFF',
-              boxShadow: '0 0 12px rgba(16, 185, 129, 0.4)',
-              padding: '6px 12px',
+              padding: '5px 12px',
+              borderRadius: '6px',
               whiteSpace: 'nowrap',
               flexShrink: 0,
+              fontWeight: 600,
             }}
           >
-            <RotateCcw size={14} />
-            <span>RESET</span>
+            <RotateCcw size={13} />
+            <span>{isCompact ? 'RESET' : 'RESET E-STOP'}</span>
           </button>
         ) : (
           <button
+            type="button"
             onClick={onOpenEStopModal}
             className="btn btn-danger btn-sm"
             style={{
-              fontWeight: 700,
-              letterSpacing: '0.5px',
-              padding: '6px 12px',
+              background: '#DC2626',
+              fontWeight: 600,
+              letterSpacing: '0.03em',
+              padding: '5px 12px',
+              borderRadius: '6px',
               whiteSpace: 'nowrap',
               flexShrink: 0,
             }}
@@ -300,23 +353,27 @@ export const Header: React.FC<HeaderProps> = ({ onOpenEStopModal, onToggleSideba
         )}
 
         {/* Notifications */}
-        <div
+        <button
+          type="button"
           onClick={() => setActiveTab('alerts')}
           title="View Alerts & Incident Center"
           style={{
             position: 'relative',
             cursor: 'pointer',
-            padding: '7px',
-            borderRadius: '8px',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
+            width: '32px',
+            height: '32px',
+            borderRadius: '6px',
+            background: unacknowledgedAlerts > 0 ? 'rgba(239, 68, 68, 0.15)' : 'var(--bg-surface-elevated)',
+            border: `1px solid ${
+              unacknowledgedAlerts > 0 ? 'rgba(239, 68, 68, 0.4)' : 'var(--border-subtle)'
+            }`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
           }}
         >
-          <Bell size={16} color="var(--text-secondary)" />
+          <Bell size={14} color={unacknowledgedAlerts > 0 ? '#FCA5A5' : 'var(--text-secondary)'} />
           {unacknowledgedAlerts > 0 && (
             <span
               style={{
@@ -325,39 +382,65 @@ export const Header: React.FC<HeaderProps> = ({ onOpenEStopModal, onToggleSideba
                 right: '-4px',
                 background: 'var(--accent-crimson)',
                 color: '#FFFFFF',
-                fontSize: '9px',
+                fontSize: '10px',
                 fontWeight: 700,
-                width: '16px',
+                fontFamily: 'var(--font-mono)',
+                minWidth: '16px',
                 height: '16px',
-                borderRadius: '50%',
+                padding: '0 4px',
+                borderRadius: '999px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '2px solid var(--bg-primary)',
+                border: '2px solid var(--bg-card)',
               }}
             >
               {unacknowledgedAlerts}
             </span>
           )}
-        </div>
+        </button>
 
-        {/* Time sync (hidden on small screens) */}
+        {/* Light / Dark Mode Toggle */}
+        <button
+          type="button"
+          onClick={() => updateSettings({ theme: settings.theme === 'light' ? 'dark' : 'light' })}
+          title={settings.theme === 'light' ? 'Switch to Dark Mode (Chuyển sang chế độ tối)' : 'Switch to Light Mode (Chuyển sang chế độ sáng)'}
+          style={{
+            cursor: 'pointer',
+            width: '32px',
+            height: '32px',
+            borderRadius: '6px',
+            background: 'var(--bg-surface-elevated)',
+            border: '1px solid var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            color: settings.theme === 'light' ? '#D97706' : 'var(--accent-sky)',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          {settings.theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+        </button>
+
+        {/* Time sync */}
         {!isCompact && (
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              fontSize: '12px',
+              fontSize: '13px',
               fontFamily: 'var(--font-mono)',
-              color: 'var(--text-muted)',
-              paddingLeft: '6px',
+              color: 'var(--text-secondary)',
+              paddingLeft: '10px',
               borderLeft: '1px solid var(--border-subtle)',
               whiteSpace: 'nowrap',
               flexShrink: 0,
+              fontVariantNumeric: 'tabular-nums',
             }}
           >
-            <Clock size={13} />
+            <Clock size={13} color="var(--text-muted)" />
             <span>{timeStr}</span>
           </div>
         )}

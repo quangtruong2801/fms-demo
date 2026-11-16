@@ -1,18 +1,17 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState, type FC } from 'react';
+import { Plus, RefreshCw, Trash2, Database, Pencil, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { describeApiError, rmfClient } from '../../services/rmf-client';
 import { FleetConfigRecord, RobotRecord } from '../../types/fmsApi';
 import { FleetConfigModal } from './FleetConfigModal';
 import { RobotModal } from './RobotModal';
-import { errorBoxStyle } from './formStyles';
 
-const STATE_COLORS: Record<string, string> = {
-  running: 'var(--accent-emerald)',
-  crashed: 'var(--accent-crimson)',
-  waiting_for_nav_graph: 'var(--accent-amber)',
+const STATE_BADGE: Record<string, string> = {
+  running: 'status-completed',
+  crashed: 'status-emergency',
+  waiting_for_nav_graph: 'status-charging',
 };
 
-export const FleetManagement: React.FC = () => {
+export const FleetManagement: FC = () => {
   const [fleets, setFleets] = useState<FleetConfigRecord[]>([]);
   const [robots, setRobots] = useState<RobotRecord[]>([]);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -65,125 +64,167 @@ export const FleetManagement: React.FC = () => {
     }
   };
 
-  const cell: React.CSSProperties = { padding: '8px 10px', fontSize: '12px', color: 'var(--text-primary)' };
-  const head: React.CSSProperties = { ...cell, color: 'var(--text-muted)', fontWeight: 600, textAlign: 'left' };
-
   return (
-    <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-        <div>
-          <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#FFFFFF' }}>Fleet management</h3>
-          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-            Fleets and robots are stored in the FMS database. Editing or deleting a robot restarts the adapter of its fleet.
-          </span>
+    <div className="glass-panel" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div className="section-header" style={{ marginBottom: 0, flexWrap: 'wrap' }}>
+        <div className="section-title-group">
+          <div className="section-icon">
+            <Database size={16} />
+          </div>
+          <div>
+            <h3 className="section-title">Fleet & Adapter Registry</h3>
+            <p className="section-subtitle">
+              Fleets and robots persisted in the FMS database. Modifying a robot restarts its fleet adapter.
+            </p>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button className="btn btn-secondary btn-sm" onClick={() => void load()}>
-            <RefreshCw size={13} /> Refresh
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void load()}>
+            <RefreshCw size={13} />
+            <span>Refresh</span>
           </button>
-          <button className="btn btn-primary btn-sm" onClick={() => setFleetModal({})}>
-            <Plus size={13} /> Add fleet
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setFleetModal({})}>
+            <Plus size={13} />
+            <span>Add Fleet</span>
           </button>
-          <button className="btn btn-primary btn-sm" onClick={() => setRobotModal({})} disabled={fleets.length === 0}>
-            <Plus size={13} /> Add robot
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setRobotModal({})}
+            disabled={fleets.length === 0}
+          >
+            <Plus size={13} />
+            <span>Add Robot</span>
           </button>
         </div>
       </div>
 
       {notice && (
-        <div
-          style={
-            notice.kind === 'error'
-              ? errorBoxStyle
-              : { ...errorBoxStyle, background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.35)', color: '#6EE7B7' }
-          }
-          onClick={() => setNotice(null)}
-        >
-          {notice.text}
+        <div className={`notice-banner ${notice.kind === 'error' ? 'notice-error' : 'notice-ok'}`}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {notice.kind === 'error' ? <AlertCircle size={15} /> : <CheckCircle2 size={15} />}
+            <span>{notice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', display: 'flex' }}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
-      <div className="table-responsive">
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr>
-              <th style={head}>Fleet</th>
-              <th style={head}>Nav graph</th>
-              <th style={head}>Adapter</th>
-              <th style={head}>Robots</th>
-              <th style={head} />
-            </tr>
-          </thead>
-          <tbody>
-            {fleets.length === 0 && (
+      {/* Fleets Table */}
+      <div style={{ border: '1px solid var(--border-subtle)', borderRadius: '11px', overflow: 'hidden' }}>
+        <div className="table-responsive">
+          <table className="fms-table">
+            <thead>
               <tr>
-                <td style={{ ...cell, color: 'var(--text-muted)' }} colSpan={5}>
-                  No fleet yet.
-                </td>
+                <th>Fleet Cluster</th>
+                <th>Nav Graph</th>
+                <th>Adapter State</th>
+                <th>Robots</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
-            )}
-            {fleets.map((fleet) => (
-              <tr key={fleet.name} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                <td style={{ ...cell, fontWeight: 600 }}>{fleet.name}</td>
-                <td style={{ ...cell, color: 'var(--text-secondary)' }}>{fleet.config.nav_graph}</td>
-                <td style={cell}>
-                  <span style={{ color: STATE_COLORS[fleet.status?.state ?? ''] ?? 'var(--text-muted)' }}>
-                    {fleet.status?.state ?? 'unknown'}
-                  </span>
-                  {fleet.status && fleet.status.restarts > 0 ? ` (restarts: ${fleet.status.restarts})` : ''}
-                </td>
-                <td style={cell}>{robots.filter((robot) => robot.fleet_name === fleet.name).length}</td>
-                <td style={{ ...cell, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <button className="btn btn-secondary btn-sm" onClick={() => setFleetModal({ fleet })}>
-                    Edit
-                  </button>{' '}
-                  <button className="btn btn-danger btn-sm" onClick={() => void removeFleet(fleet)}>
-                    <Trash2 size={12} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {fleets.length === 0 && (
+                <tr>
+                  <td style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '24px' }} colSpan={5}>
+                    No fleets configured in registry yet.
+                  </td>
+                </tr>
+              )}
+              {fleets.map((fleet) => {
+                const stateStr = fleet.status?.state ?? 'unknown';
+                const badgeClass = STATE_BADGE[stateStr] ?? 'status-idle';
+                return (
+                  <tr key={fleet.name}>
+                    <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{fleet.name}</td>
+                    <td className="mono-telemetry" style={{ color: 'var(--text-secondary)' }}>
+                      {fleet.config.nav_graph}
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span className={`status-badge ${badgeClass}`}>{stateStr}</span>
+                        {fleet.status && fleet.status.restarts > 0 && (
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                            ({fleet.status.restarts} restarts)
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                      {robots.filter((robot) => robot.fleet_name === fleet.name).length}
+                    </td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: '6px' }}>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFleetModal({ fleet })}>
+                          <Pencil size={12} />
+                          <span>Edit</span>
+                        </button>
+                        <button type="button" className="btn btn-danger btn-sm" onClick={() => void removeFleet(fleet)}>
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div className="table-responsive">
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr>
-              <th style={head}>Robot</th>
-              <th style={head}>Fleet</th>
-              <th style={head}>Charger</th>
-              <th style={head}>Base URL</th>
-              <th style={head} />
-            </tr>
-          </thead>
-          <tbody>
-            {robots.length === 0 && (
+      {/* Robots Table */}
+      <div style={{ border: '1px solid var(--border-subtle)', borderRadius: '11px', overflow: 'hidden' }}>
+        <div className="table-responsive">
+          <table className="fms-table">
+            <thead>
               <tr>
-                <td style={{ ...cell, color: 'var(--text-muted)' }} colSpan={5}>
-                  No robot yet.
-                </td>
+                <th>Robot Name</th>
+                <th>Fleet</th>
+                <th>Charger Waypoint</th>
+                <th>Base API URL</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
-            )}
-            {robots.map((robot) => (
-              <tr key={`${robot.fleet_name}/${robot.name}`} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                <td style={{ ...cell, fontWeight: 600 }}>{robot.name}</td>
-                <td style={cell}>{robot.fleet_name}</td>
-                <td style={cell}>{robot.charger}</td>
-                <td style={{ ...cell, color: 'var(--text-secondary)' }}>{String(robot.robot_api.base_url ?? '')}</td>
-                <td style={{ ...cell, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <button className="btn btn-secondary btn-sm" onClick={() => setRobotModal({ robot })}>
-                    Edit
-                  </button>{' '}
-                  <button className="btn btn-danger btn-sm" onClick={() => void removeRobot(robot)}>
-                    <Trash2 size={12} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {robots.length === 0 && (
+                <tr>
+                  <td style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '24px' }} colSpan={5}>
+                    No robots registered yet.
+                  </td>
+                </tr>
+              )}
+              {robots.map((robot) => (
+                <tr key={`${robot.fleet_name}/${robot.name}`}>
+                  <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{robot.name}</td>
+                  <td>
+                    <span className="cat-badge cat-delivery">{robot.fleet_name}</span>
+                  </td>
+                  <td className="mono-telemetry">{robot.charger}</td>
+                  <td style={{ color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+                    {String(robot.robot_api.base_url ?? '')}
+                  </td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'inline-flex', gap: '6px' }}>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRobotModal({ robot })}>
+                        <Pencil size={12} />
+                        <span>Edit</span>
+                      </button>
+                      <button type="button" className="btn btn-danger btn-sm" onClick={() => void removeRobot(robot)}>
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {fleetModal && (
