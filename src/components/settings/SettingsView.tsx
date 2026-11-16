@@ -9,11 +9,7 @@ import {
   Activity,
   Radio,
   Volume2,
-  Globe,
   RotateCcw,
-  Sun,
-  Moon,
-  Palette,
 } from 'lucide-react';
 import { useFms } from '../../context/FmsContext';
 import { playAlertChime } from '../../services/sound-alert';
@@ -25,8 +21,6 @@ export const SettingsView: FC = () => {
   const [trajectoryUrl, setTrajectoryUrl] = useState(settings.trajectoryServerUrl);
   const [simulationMode, setSimulationMode] = useState(settings.simulationMode);
   const [soundEnabled, setSoundEnabled] = useState(settings.soundEnabled);
-  const [language, setLanguage] = useState<'en' | 'vi'>(settings.language || 'en');
-  const [theme, setTheme] = useState<'dark' | 'light'>(settings.theme === 'light' ? 'light' : 'dark');
   const [savedMessage, setSavedMessage] = useState(false);
 
   const handleSave = (e: SubmitEvent<HTMLFormElement>) => {
@@ -36,8 +30,6 @@ export const SettingsView: FC = () => {
       trajectoryServerUrl: trajectoryUrl,
       simulationMode,
       soundEnabled,
-      language,
-      theme,
     });
     setSavedMessage(true);
     setTimeout(() => setSavedMessage(false), 2500);
@@ -59,11 +51,34 @@ export const SettingsView: FC = () => {
             Manage Open-RMF backend connections, local simulation runtime, and operator sensory preferences
           </p>
         </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          {savedMessage && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                color: '#34D399',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              <CheckCircle2 size={16} />
+              Configuration saved successfully!
+            </span>
+          )}
+
+          <button type="submit" form="settings-form" className="btn btn-primary">
+            <Save size={15} />
+            <span>Save Configuration</span>
+          </button>
+        </div>
       </div>
 
       <div className="settings-grid">
         {/* Main Form Column */}
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <form id="settings-form" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Backend Connectivity */}
           <div className="glass-panel" style={{ padding: '24px' }}>
             <div className="section-header">
@@ -317,214 +332,6 @@ export const SettingsView: FC = () => {
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* Operator Language & Localization */}
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <div className="section-header">
-              <div className="section-title-group">
-                <div
-                  className="section-icon"
-                  style={{
-                    background: 'rgba(16, 185, 129, 0.12)',
-                    borderColor: 'rgba(16, 185, 129, 0.3)',
-                    color: '#34D399',
-                  }}
-                >
-                  <Globe size={18} />
-                </div>
-                <div>
-                  <h3 className="section-title">Language &amp; Operator Localization</h3>
-                  <span className="section-subtitle">Interface Language &amp; Regional Formatting</span>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-              <div
-                onClick={() => setLanguage('en')}
-                style={{
-                  padding: '14px 16px',
-                  borderRadius: '11px',
-                  border: `1.5px solid ${language === 'en' ? 'var(--accent-cyan)' : 'var(--border-subtle)'}`,
-                  background: language === 'en' ? 'rgba(0, 240, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <div style={{ fontSize: '22px' }}>🇺🇸</div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)' }}>English (EN)</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Default Open-RMF standard</div>
-                </div>
-              </div>
-
-              <div
-                onClick={() => setLanguage('vi')}
-                style={{
-                  padding: '14px 16px',
-                  borderRadius: '11px',
-                  border: `1.5px solid ${language === 'vi' ? 'var(--accent-cyan)' : 'var(--border-subtle)'}`,
-                  background: language === 'vi' ? 'rgba(0, 240, 255, 0.08)' : 'rgba(255, 255, 255, 0.02)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <div style={{ fontSize: '22px' }}>🇻🇳</div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)' }}>Tiếng Việt (VI)</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Vận hành nhà xưởng Việt Nam</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Visual Appearance & Color Theme */}
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <div className="section-header">
-              <div className="section-title-group">
-                <div
-                  className="section-icon"
-                  style={{
-                    background: 'rgba(56, 189, 248, 0.12)',
-                    borderColor: 'rgba(56, 189, 248, 0.3)',
-                    color: 'var(--accent-sky)',
-                  }}
-                >
-                  <Palette size={18} />
-                </div>
-                <div>
-                  <h3 className="section-title">Visual Appearance &amp; Color Theme</h3>
-                  <span className="section-subtitle">Chế độ giao diện sáng / tối cho toàn bộ hệ thống</span>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-              <div
-                onClick={() => {
-                  setTheme('dark');
-                  updateSettings({ theme: 'dark' });
-                }}
-                style={{
-                  padding: '16px',
-                  borderRadius: '11px',
-                  border: `1.5px solid ${theme !== 'light' ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
-                  background: theme !== 'light' ? 'var(--accent-primary-subtle)' : 'var(--bg-surface-elevated)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <div
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '8px',
-                    background: '#0F172A',
-                    border: '1px solid #334155',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'var(--accent-sky)',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Moon size={18} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '14.5px', color: 'var(--text-primary)' }}>
-                    Dark Theme (Tối)
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    Industrial Clean B2B Dark Mode
-                  </div>
-                </div>
-              </div>
-
-              <div
-                onClick={() => {
-                  setTheme('light');
-                  updateSettings({ theme: 'light' });
-                }}
-                style={{
-                  padding: '16px',
-                  borderRadius: '11px',
-                  border: `1.5px solid ${theme === 'light' ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
-                  background: theme === 'light' ? 'var(--accent-primary-subtle)' : 'var(--bg-surface-elevated)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '14px',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <div
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '8px',
-                    background: '#F1F5F9',
-                    border: '1px solid #CBD5E1',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#D97706',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Sun size={18} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '14.5px', color: 'var(--text-primary)' }}>
-                    Light Theme (Sáng)
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    Clean Daylight Slate Mode
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Save Footer */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gap: '14px',
-              flexWrap: 'wrap',
-            }}
-          >
-            {savedMessage && (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  color: '#34D399',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                }}
-              >
-                <CheckCircle2 size={16} />
-                Configuration saved successfully!
-              </span>
-            )}
-
-            <button type="submit" className="btn btn-primary">
-              <Save size={15} />
-              <span>Save Configuration</span>
-            </button>
           </div>
         </form>
 

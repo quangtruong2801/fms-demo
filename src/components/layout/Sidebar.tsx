@@ -12,7 +12,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
-  Radio,
 } from 'lucide-react';
 import { useFms } from '../../context/FmsContext';
 import { NavigationTab } from '../../types/fms';
@@ -31,7 +30,7 @@ interface NavItemConfig {
 }
 
 export const Sidebar: FC<SidebarProps> = ({ collapsed, onToggleCollapse }) => {
-  const { activeTab, setActiveTab, alerts, tasks, fleets, settings, isBackendConnected } = useFms();
+  const { activeTab, setActiveTab, alerts, tasks, fleets } = useFms();
   const [isMobile, setIsMobile] = useState<boolean>(() => window.innerWidth <= 768);
 
   useEffect(() => {
@@ -162,85 +161,127 @@ export const Sidebar: FC<SidebarProps> = ({ collapsed, onToggleCollapse }) => {
         <div
           style={{
             height: '56px',
-            padding: collapsed ? '0 14px' : '0 16px',
+            padding: collapsed ? '0 10px' : '0 12px 0 16px',
             borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: collapsed ? 'center' : 'space-between',
-            gap: '10px',
+            gap: '8px',
             flexShrink: 0,
           }}
         >
-          <div
-            onClick={() => handleNavigate('overview')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              cursor: 'pointer',
-              minWidth: 0,
-            }}
-          >
-            <div
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="btn btn-secondary btn-sm"
+              title="Expand sidebar"
               style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '6px',
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-subtle)',
+                width: '34px',
+                height: '34px',
+                padding: 0,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                flexShrink: 0,
+                borderRadius: '7px',
               }}
             >
-              <Cpu size={17} color="var(--accent-sky)" />
-            </div>
-
-            {!collapsed && (
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-sans)',
-                      fontSize: '14px',
-                      fontWeight: 700,
-                      letterSpacing: '0.02em',
-                      color: 'var(--text-primary)',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    VNTT <span style={{ color: 'var(--accent-sky)' }}>FMS</span>
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '10.5px',
-                      fontWeight: 600,
-                      fontFamily: 'var(--font-mono)',
-                      padding: '1.5px 6px',
-                      borderRadius: '4px',
-                      background: 'var(--bg-surface-elevated)',
-                      color: 'var(--text-muted)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    v2.0
-                  </span>
-                </div>
+              <ChevronRight size={16} />
+            </button>
+          ) : (
+            <>
+              <div
+                onClick={() => handleNavigate('overview')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  cursor: 'pointer',
+                  minWidth: 0,
+                  flex: 1,
+                }}
+              >
                 <div
                   style={{
-                    fontSize: '11.5px',
-                    color: 'var(--text-muted)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '6px',
+                    background: 'var(--bg-surface-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                   }}
                 >
-                  Open-RMF Command
+                  <Cpu size={17} color="var(--accent-sky)" />
+                </div>
+
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-sans)',
+                        fontSize: '14px',
+                        fontWeight: 700,
+                        letterSpacing: '0.02em',
+                        color: 'var(--text-primary)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      VNTT <span style={{ color: 'var(--accent-sky)' }}>FMS</span>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 600,
+                        fontFamily: 'var(--font-mono)',
+                        padding: '1.5px 6px',
+                        borderRadius: '4px',
+                        background: 'var(--bg-surface-elevated)',
+                        color: 'var(--text-muted)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      v2.0
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '11.5px',
+                      color: 'var(--text-muted)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    Open-RMF Command
+                  </div>
                 </div>
               </div>
-            )}
-          </div>
+
+              {!isMobile && (
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  className="btn btn-secondary btn-sm"
+                  title="Collapse sidebar"
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    padding: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '6px',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ChevronLeft size={14} />
+                </button>
+              )}
+            </>
+          )}
         </div>
 
         {/* Navigation Groups */}
@@ -402,68 +443,6 @@ export const Sidebar: FC<SidebarProps> = ({ collapsed, onToggleCollapse }) => {
             </div>
           ))}
         </nav>
-
-        {/* Bottom Runtime Card + Collapse Toggle */}
-        <div
-          style={{
-            padding: collapsed ? '10px 8px' : '10px 12px',
-            borderTop: '1px solid var(--border-subtle)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'space-between',
-            gap: '8px',
-            background: 'var(--bg-card)',
-          }}
-        >
-          {!collapsed && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                minWidth: 0,
-              }}
-            >
-              <Radio
-                size={13}
-                color={
-                  settings.simulationMode
-                    ? 'var(--accent-amber)'
-                    : isBackendConnected
-                    ? 'var(--accent-emerald)'
-                    : 'var(--accent-crimson)'
-                }
-              />
-              <span
-                style={{
-                  fontSize: '11.5px',
-                  fontFamily: 'var(--font-mono)',
-                  color: 'var(--text-secondary)',
-                  fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {settings.simulationMode
-                  ? 'SIM ENGINE'
-                  : isBackendConnected
-                  ? 'RMF SYNCED'
-                  : 'DISCONNECTED'}
-              </span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="btn btn-secondary btn-sm"
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            style={{ width: '30px', height: '28px', padding: 0, flexShrink: 0 }}
-          >
-            {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-          </button>
-        </div>
       </aside>
     </>
   );

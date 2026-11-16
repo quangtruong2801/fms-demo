@@ -11,6 +11,7 @@ import {
   Building2,
   Sun,
   Moon,
+  Languages,
 } from 'lucide-react';
 import { useFms } from '../../context/FmsContext';
 import { NavigationTab } from '../../types/fms';
@@ -398,6 +399,42 @@ export const Header: FC<HeaderProps> = ({ onOpenEStopModal, onToggleSidebar }) =
               {unacknowledgedAlerts}
             </span>
           )}
+        </button>
+
+        {/* Language Translate Toggle */}
+        <button
+          type="button"
+          onClick={() => updateSettings({ language: settings.language === 'vi' ? 'en' : 'vi' })}
+          title={settings.language === 'vi' ? 'Chuyển sang English (Switch to English)' : 'Switch to Tiếng Việt (Chuyển sang Tiếng Việt)'}
+          style={{
+            cursor: 'pointer',
+            height: '32px',
+            padding: '0 9px',
+            borderRadius: '6px',
+            background: 'var(--bg-surface-elevated)',
+            border: '1px solid var(--border-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            flexShrink: 0,
+            color: 'var(--text-secondary)',
+            fontSize: '12px',
+            fontFamily: 'var(--font-mono)',
+            fontWeight: 700,
+            transition: 'all 0.15s ease',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = 'var(--border-medium)';
+            e.currentTarget.style.color = 'var(--text-primary)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = 'var(--border-subtle)';
+            e.currentTarget.style.color = 'var(--text-secondary)';
+          }}
+        >
+          <Languages size={15} color="var(--accent-sky)" />
+          <span>{settings.language === 'vi' ? 'VI' : 'EN'}</span>
         </button>
 
         {/* Light / Dark Mode Toggle */}
